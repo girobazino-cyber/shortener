@@ -1,0 +1,84 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"net/http"
+	"os"
+	"sync"
+)
+
+const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+func randomCode(n int) string {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = letters[rand.IntN(len(letters))]
+	}
+	return string(b)
+} // логика рандомного кода для маленькой ссылки, пока хуй знает как работает
+
+type Url struct {
+	URL string `json:"url"`
+}
+
+type Store struct {
+	links map[string]string // Код - длинная ссылка
+	// В ключе - маленькая ссылка(код), в значении - большая ссылка
+	sync.Mutex
+} // То из чего состоит наше хранилище
+
+func NewStore() *Store {
+	return &Store{links: make(map[string]string)}
+}
+
+var store = NewStore()
+
+func (s *Store) Save(code, url string) {
+	s.Lock()
+	defer s.Unlock()
+	s.links[code] = url
+}
+
+func (s *Store) Get(code string) (string, bool) {
+	s.Lock()
+	defer s.Unlock()
+	url, ok := s.links[code]
+	return url, ok
+}
+
+func shorten(w http.ResponseWriter, r *http.Request) {
+	var req Url
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "хуевый json", http.StatusBadRequest)
+		return
+	}
+	code := randomCode(6)
+	store.Save(code, req.URL)
+	short := "http://localhost:8080/" + code
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	json.NewEncoder(w).Encode(short)
+
+}
+
+func redirect(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	url, ok := store.Get(code)
+	if !ok {
+		http.Error(w, "такого нету", http.StatusNotFound)
+		return
+	}
+	http.Redirect(w, r, url, http.StatusFound)
+}
+
+func main() {
+	http.HandleFunc("POST /shorten", shorten)
+	http.HandleFunc("GET /{code}", redirect)
+	fmt.Println("Сервер запущен на localhost:8080")
+	err := http.ListenAndServe("localhost:8080", nil)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
