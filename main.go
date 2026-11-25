@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 )
 
 const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -28,14 +29,26 @@ type ShortenResponse struct {
 	Short string `json:"short"`
 }
 
+type Link struct {
+	url      string
+	lastSeen time.Time
+}
+
 type Store struct {
-	links map[string]string // Код - длинная ссылка
+	links map[string]Link // Код - длинная ссылка
 	// В ключе - маленькая ссылка(код), в значении - большая ссылка
-	mu sync.Mutex
+	mu sync.RWMutex //Это настройка над обычным позволяет разделять опер чтения и опер взятия и мы можем их различать
 } // То из чего состоит наше хранилище
+//запись - приоритетнее, должны полностью блокировать, источник правды
+//узкое место какая операция происходит чаще чтение или запись
+//что будет если 1000 тыщ запросов на чтение и они все идут последовательно
+//для этого есть sync.RWMutex
+//Mutex защищает общую область памяти
+//когда добавлю ручку делит тогда можно будет подумать нужен ли Mutex
+//Используем только если знаем что чтения будет больше чем записи
 
 func NewStore() *Store {
-	return &Store{links: make(map[string]string)}
+	return &Store{links: make(map[string]Link)}
 }
 
 var store = NewStore()
@@ -43,14 +56,25 @@ var store = NewStore()
 func (s *Store) Save(code, url string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.links[code] = url
+	l := Link{
+		url:      url,
+		lastSeen: time.Now(),
+	}
+	s.links[code] = l // 2 сейва могут конкурировать друг между другом
+	//Мутабельная, то есть изменяет состояние системы, было одно состояние стало другим
 }
 
-func (s *Store) Get(code string) (string, bool) {
+func (s *Store) Get(code string) (Link, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	url, ok := s.links[code]
-	return url, ok
+
+	l, ok := s.links[code]
+	if ok {
+		l.lastSeen = time.Now()
+		s.links[code] = l
+	}
+
+	return l, ok
 }
 
 func shorten(w http.ResponseWriter, r *http.Request) {
@@ -78,15 +102,36 @@ func shorten(w http.ResponseWriter, r *http.Request) {
 
 func redirect(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
-	url, ok := store.Get(code)
+	l, ok := store.Get(code)
 	if !ok {
 		http.Error(w, "такого нету", http.StatusNotFound)
 		return
 	}
-	http.Redirect(w, r, url, http.StatusFound)
+	http.Redirect(w, r, l.url, http.StatusFound)
+}
+
+func (s *Store) staleCrone() {
+	now := time.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for code, l := range s.links {
+		if now.Sub(l.lastSeen) >= 10*time.Second {
+			delete(s.links, code)
+		}
+	}
+}
+
+func (s *Store) croner(interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for range ticker.C {
+		s.staleCrone()
+	}
 }
 
 func main() {
+	go store.croner(30 * time.Second)
+
 	http.HandleFunc("POST /shorten", shorten)
 	http.HandleFunc("GET /{code}", redirect)
 	fmt.Println("Сервер запущен на localhost:8080")
@@ -96,3 +141,13 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+// откуда GET и POST - REST API идемпатентность патч
+// разделять понятия tcp и udp
+//какие есть протоколы слои
+//ip DNS
+// сертификаты безопасности https s - секурити
+//dhcp - локальные айпи
+// изучаю какие-то новые приколы из бекенда и применяю их здесь
+// допустим урл не используется 10 дней и его надо удалить типо нахуя он нужен
+//
