@@ -1,0 +1,65 @@
+package main
+
+import (
+	"sync"
+	"time"
+)
+
+type Link struct {
+	url      string
+	lastSeen time.Time
+}
+
+type Store struct {
+	links map[string]Link // Код - длинная ссылка
+	// В ключе - маленькая ссылка(код), в значении - большая ссылка
+	mu sync.RWMutex //Это настройка над обычным позволяет разделять опер чтения и опер взятия и мы можем их различать
+} // То из чего состоит наше хранилище
+//запись - приоритетнее, должны полностью блокировать, источник правды
+
+func NewStore() *Store {
+	return &Store{links: make(map[string]Link)}
+}
+
+func (s *Store) Save(code, url string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := Link{
+		url:      url,
+		lastSeen: time.Now(),
+	}
+	s.links[code] = l // 2 сейва могут конкурировать друг между другом
+	//Мутабельная, то есть изменяет состояние системы, было одно состояние стало другим
+}
+
+func (s *Store) Get(code string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	l, ok := s.links[code]
+	if ok {
+		l.lastSeen = time.Now()
+		s.links[code] = l
+	}
+
+	return l.url, ok
+}
+
+func (s *Store) staleCrone() {
+	now := time.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for code, l := range s.links {
+		if now.Sub(l.lastSeen) >= 10*time.Second {
+			delete(s.links, code)
+		}
+	}
+}
+
+func (s *Store) croner(interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for range ticker.C {
+		s.staleCrone()
+	}
+}
