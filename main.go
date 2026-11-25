@@ -31,7 +31,7 @@ type ShortenResponse struct {
 type Store struct {
 	links map[string]string // Код - длинная ссылка
 	// В ключе - маленькая ссылка(код), в значении - большая ссылка
-	sync.Mutex
+	mu sync.Mutex
 } // То из чего состоит наше хранилище
 
 func NewStore() *Store {
@@ -41,14 +41,14 @@ func NewStore() *Store {
 var store = NewStore()
 
 func (s *Store) Save(code, url string) {
-	s.Lock()
-	defer s.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.links[code] = url
 }
 
 func (s *Store) Get(code string) (string, bool) {
-	s.Lock()
-	defer s.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	url, ok := s.links[code]
 	return url, ok
 }
