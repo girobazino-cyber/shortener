@@ -21,6 +21,11 @@ func randomCode(n int) string {
 	return string(b)
 } // логика рандомного кода для маленькой ссылки, пока хуй знает как работает
 
+type StoreLinks interface {
+	Get(code string) (string, bool)
+	Save(code, url string)
+}
+
 type Url struct {
 	URL string `json:"url"`
 }
@@ -62,7 +67,7 @@ func (s *Store) Save(code, url string) {
 	//Мутабельная, то есть изменяет состояние системы, было одно состояние стало другим
 }
 
-func (s *Store) Get(code string) (Link, bool) {
+func (s *Store) Get(code string) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -72,10 +77,10 @@ func (s *Store) Get(code string) (Link, bool) {
 		s.links[code] = l
 	}
 
-	return l, ok
+	return l.url, ok
 }
 
-func shortenHandler(s *Store) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
+func shortenHandler(s StoreLinks) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req Url
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -99,15 +104,15 @@ func shortenHandler(s *Store) http.HandlerFunc { //HandlerFunc- сокращен
 	}
 }
 
-func redirectHandler(s *Store) http.HandlerFunc {
+func redirectHandler(s StoreLinks) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
-		l, ok := s.Get(code)
+		long, ok := s.Get(code)
 		if !ok {
 			http.Error(w, "такого нету", http.StatusNotFound)
 			return
 		}
-		http.Redirect(w, r, l.url, http.StatusFound)
+		http.Redirect(w, r, long, http.StatusFound)
 	}
 }
 
