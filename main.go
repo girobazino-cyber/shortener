@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 )
 
@@ -21,6 +22,10 @@ func randomCode(n int) string {
 
 type Url struct {
 	URL string `json:"url"`
+}
+
+type ShortenResponse struct {
+	Short string `json:"short"`
 }
 
 type Store struct {
@@ -54,11 +59,20 @@ func shorten(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "хуевый json", http.StatusBadRequest)
 		return
 	}
+	if !strings.HasPrefix(req.URL, "http://") && !strings.HasPrefix(req.URL, "https://") {
+		http.Error(w, "ссылка не пришла", http.StatusBadRequest)
+		return
+	}
 	code := randomCode(6)
 	store.Save(code, req.URL)
-	short := "http://localhost:8080/" + code
+	short := ShortenResponse{Short: "http://localhost:8080/" + code}
+	//"{short:" + "http://localhost:8080/" + code + "}"
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	json.NewEncoder(w).Encode(short)
+	err := json.NewEncoder(w).Encode(short)
+	if err != nil {
+		http.Error(w, "ошибка", http.StatusInternalServerError)
+		return
+	}
 
 }
 
