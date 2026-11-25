@@ -51,8 +51,6 @@ func NewStore() *Store {
 	return &Store{links: make(map[string]Link)}
 }
 
-var store = NewStore()
-
 func (s *Store) Save(code, url string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -77,37 +75,40 @@ func (s *Store) Get(code string) (Link, bool) {
 	return l, ok
 }
 
-func shorten(w http.ResponseWriter, r *http.Request) {
-	var req Url
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "хуевый json", http.StatusBadRequest)
-		return
+func shortenHandler(s *Store) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req Url
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "хуевый json", http.StatusBadRequest)
+			return
+		}
+		if !strings.HasPrefix(req.URL, "http://") && !strings.HasPrefix(req.URL, "https://") {
+			http.Error(w, "ссылка не пришла", http.StatusBadRequest)
+			return
+		}
+		code := randomCode(6)
+		s.Save(code, req.URL)
+		short := ShortenResponse{Short: "http://localhost:8080/" + code}
+		//"{short:" + "http://localhost:8080/" + code + "}"
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		err := json.NewEncoder(w).Encode(short)
+		if err != nil {
+			http.Error(w, "ошибка", http.StatusInternalServerError)
+			return
+		}
 	}
-	if !strings.HasPrefix(req.URL, "http://") && !strings.HasPrefix(req.URL, "https://") {
-		http.Error(w, "ссылка не пришла", http.StatusBadRequest)
-		return
-	}
-	code := randomCode(6)
-	store.Save(code, req.URL)
-	short := ShortenResponse{Short: "http://localhost:8080/" + code}
-	//"{short:" + "http://localhost:8080/" + code + "}"
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	err := json.NewEncoder(w).Encode(short)
-	if err != nil {
-		http.Error(w, "ошибка", http.StatusInternalServerError)
-		return
-	}
-
 }
 
-func redirect(w http.ResponseWriter, r *http.Request) {
-	code := r.PathValue("code")
-	l, ok := store.Get(code)
-	if !ok {
-		http.Error(w, "такого нету", http.StatusNotFound)
-		return
+func redirectHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		code := r.PathValue("code")
+		l, ok := s.Get(code)
+		if !ok {
+			http.Error(w, "такого нету", http.StatusNotFound)
+			return
+		}
+		http.Redirect(w, r, l.url, http.StatusFound)
 	}
-	http.Redirect(w, r, l.url, http.StatusFound)
 }
 
 func (s *Store) staleCrone() {
@@ -130,10 +131,11 @@ func (s *Store) croner(interval time.Duration) {
 }
 
 func main() {
+	store := NewStore()
 	go store.croner(30 * time.Second)
 
-	http.HandleFunc("POST /shorten", shorten)
-	http.HandleFunc("GET /{code}", redirect)
+	http.HandleFunc("POST /shorten", shortenHandler(store))
+	http.HandleFunc("GET /{code}", redirectHandler(store))
 	fmt.Println("Сервер запущен на localhost:8080")
 	err := http.ListenAndServe("localhost:8080", nil)
 	if err != nil {
