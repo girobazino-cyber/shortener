@@ -15,6 +15,8 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{data: map[string]string{}}
 }
 
+const timesToLie = 2
+
 func (f *fakeStore) SaveNew(code, url string) bool {
 	f.saveCalled = true
 	_, ok := f.data[code]
@@ -30,6 +32,12 @@ func (f *fakeStore) Get(code string) (string, bool) {
 	url, ok := f.data[code]
 
 	return url, ok
+}
+
+func occupiedShortenValidURL(t *testing.T) {
+	for i := 0; i < timesToLie; i++ {
+
+	}
 }
 
 func TestShortenValidURL(t *testing.T) {
