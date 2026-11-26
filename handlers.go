@@ -27,6 +27,9 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if err != nil {
+			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(w).Encode(ShortenResponse{Short: short})
 	}
