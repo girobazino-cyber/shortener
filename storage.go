@@ -13,9 +13,8 @@ type Link struct {
 type Store struct {
 	links map[string]Link // Код - длинная ссылка
 	// В ключе - маленькая ссылка(код), в значении - большая ссылка
-	mu sync.RWMutex //Это настройка над обычным позволяет разделять опер чтения и опер взятия и мы можем их различать
-} // То из чего состоит наше хранилище
-//запись - приоритетнее, должны полностью блокировать, источник правды
+	mu sync.RWMutex
+}
 
 func NewStore() *Store {
 	return &Store{links: make(map[string]Link)}
@@ -62,4 +61,20 @@ func (s *Store) croner(interval time.Duration) {
 	for range ticker.C {
 		s.staleCrone()
 	}
+}
+
+func (s *Store) SaveNew(code, url string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.links[code]
+	if ok {
+		return false
+	}
+	l := Link{
+		url:      url,
+		lastSeen: time.Now(),
+	}
+	s.links[code] = l
+	return true
+	// иначе — записать и вернуть true
 }

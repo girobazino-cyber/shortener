@@ -7,7 +7,7 @@ import (
 
 type StoreLinks interface {
 	Get(code string) (string, bool)
-	Save(code, url string)
+	SaveNew(code, url string) bool
 }
 
 type Service struct {
@@ -25,8 +25,13 @@ func (s *Service) Shorten(long string) (string, error) {
 	if !strings.HasPrefix(long, "http://") && !strings.HasPrefix(long, "https://") {
 		return "", ErrInvalidURL
 	}
-	code := randomCode(6)
-	s.storage.Save(code, long)
+	var code string
+	for {
+		code = randomCode(6)
+		if s.storage.SaveNew(code, long) {
+			break
+		}
+	}
 	short := s.serviceAddress + code
 	return short, nil
 }
