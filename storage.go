@@ -14,22 +14,12 @@ type Link struct {
 type Store struct {
 	links map[string]Link // Код - длинная ссылка
 	// В ключе - маленькая ссылка(код), в значении - большая ссылка
-	mu sync.RWMutex
+	linkTTL time.Duration
+	mu      sync.RWMutex
 }
 
-func NewStore() *Store {
-	return &Store{links: make(map[string]Link)}
-}
-
-func (s *Store) Save(code, url string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	l := Link{
-		url:      url,
-		lastSeen: time.Now(),
-	}
-	s.links[code] = l // 2 сейва могут конкурировать друг между другом
-	//Мутабельная, то есть изменяет состояние системы, было одно состояние стало другим
+func NewStore(ttl time.Duration) *Store {
+	return &Store{links: make(map[string]Link), linkTTL: ttl}
 }
 
 func (s *Store) Get(code string) (string, bool) {
@@ -51,7 +41,7 @@ func (s *Store) staleCrone() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for code, l := range s.links {
-		if now.Sub(l.lastSeen) >= 10*time.Second {
+		if now.Sub(l.lastSeen) >= s.linkTTL {
 			delete(s.links, code)
 			countDeleted++
 		}
@@ -82,5 +72,4 @@ func (s *Store) SaveNew(code, url string) bool {
 	}
 	s.links[code] = l
 	return true
-	// иначе — записать и вернуть true
 }

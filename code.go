@@ -10,4 +10,4 @@ func randomCode(n int) string {
 		b[i] = letters[rand.IntN(len(letters))]
 	}
 	return string(b)
-} // логика рандомного кода для маленькой ссылки, пока хуй знает как работает
+} // логика рандомного кода для маленькой ссылки

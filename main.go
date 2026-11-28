@@ -7,21 +7,38 @@ import (
 	"time"
 )
 
+func envDuration(key string, def time.Duration) time.Duration {
+	if value := os.Getenv(key); value != "" {
+		parsed, err := time.ParseDuration(value)
+		if err != nil {
+			slog.Warn("неверная длительность в переменной окружения, ожидается вида 10s, 5m", "key", key, "value", value, "default", def)
+		} else if parsed <= 0 {
+			slog.Warn("длительность должна быть больше нуля", "key", key, "value", value, "default", def)
+		} else {
+			return parsed
+		}
+	}
+	return def
+}
 func main() {
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = "localhost:8080"
 	}
+
 	baseUrl := os.Getenv("BASE_URL")
 	if baseUrl == "" {
 		baseUrl = "http://localhost:8080/"
 	}
-	store := NewStore()
-	go store.croner(30 * time.Second)
+
+	linkTTL := envDuration("LINK_TTL", 10*time.Second)
+	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
+	store := NewStore(linkTTL)
+	go store.croner(interval)
 	svc := NewService(store, baseUrl)
 	http.HandleFunc("POST /shorten", shortenHandler(svc))
 	http.HandleFunc("GET /{code}", redirectHandler(svc))
-	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl)
+	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 	err := http.ListenAndServe(addr, nil)
 	if err != nil {
 		slog.Error("сервер завершился с ошибкой", "err", err)
