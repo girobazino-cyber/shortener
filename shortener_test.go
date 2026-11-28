@@ -11,11 +11,33 @@ type fakeStore struct {
 	saveCalled bool
 }
 
+type countLies struct {
+	data     map[string]string
+	lieTimes int
+	calls    int
+}
+
+func newCountLies(lieTimes int) *countLies {
+	return &countLies{data: map[string]string{}, lieTimes: lieTimes}
+}
+
 func newFakeStore() *fakeStore {
 	return &fakeStore{data: map[string]string{}}
 }
 
-const timesToLie = 2
+func (f *countLies) SaveNew(code, url string) bool {
+	if f.calls < f.lieTimes {
+		f.calls++
+		return false
+	}
+	f.calls++
+	f.data[code] = url
+	return true
+}
+func (f *countLies) Get(code string) (string, bool) {
+	url, ok := f.data[code]
+	return url, ok
+}
 
 func (f *fakeStore) SaveNew(code, url string) bool {
 	f.saveCalled = true
@@ -30,14 +52,51 @@ func (f *fakeStore) SaveNew(code, url string) bool {
 
 func (f *fakeStore) Get(code string) (string, bool) {
 	url, ok := f.data[code]
-
 	return url, ok
 }
 
-func occupiedShortenValidURL(t *testing.T) {
-	for i := 0; i < timesToLie; i++ {
+func TestShortenRetriesWhenBusy(t *testing.T) {
+	busy := newCountLies(2)
+	url := "https://go.dev"
+	baseURL := "http://test/"
+	svc := NewService(busy, baseURL)
 
+	short, err := svc.Shorten(url)
+	if err != nil {
+		t.Fatalf("после двух ЗАНЯТО сервис должен был найти свободный код, получили ошибку: %v", err)
 	}
+
+	if busy.calls != 3 {
+		t.Errorf("SaveNew вызван %d раз, ждали 3 (2 отказа + 1 успех)", busy.calls)
+	}
+
+	if !strings.HasPrefix(short, baseURL) {
+		t.Errorf("got %s, want prefix %s", short, baseURL)
+	}
+
+	code := strings.TrimPrefix(short, baseURL)
+	if got := busy.data[code]; got != url {
+		t.Errorf("по коду %s сохранено %s, ждали %s", code, got, url)
+	}
+}
+
+func TestShortenGivesUpWhenAlwaysBusy(t *testing.T) {
+	busy := newCountLies(1000)
+	url := "https://go.dev"
+	baseURL := "http://test/"
+	svc := NewService(busy, baseURL)
+
+	short, err := svc.Shorten(url)
+	if !errors.Is(err, ErrNoFreeCode) {
+		t.Errorf("want %v, got %v", ErrNoFreeCode, err)
+	}
+	if short != "" {
+		t.Errorf("want empty, got %s", short)
+	}
+	if busy.calls != maxAttempts {
+		t.Errorf("want %d, got %d", maxAttempts, busy.calls)
+	}
+
 }
 
 func TestShortenValidURL(t *testing.T) {
