@@ -26,7 +26,7 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 		}
 		short, err := svc.Shorten(req.URL)
 		if errors.Is(err, ErrInvalidURL) {
-			slog.Warn("неправильная ссылка при передаче", "url", req.URL, req.URL, "err", err)
+			slog.Warn("неправильная ссылка при передаче", "url", req.URL, "err", err)
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
