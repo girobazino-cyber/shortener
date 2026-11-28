@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -13,10 +13,10 @@ func main() {
 	svc := NewService(store, "http://localhost:8080/")
 	http.HandleFunc("POST /shorten", shortenHandler(svc))
 	http.HandleFunc("GET /{code}", redirectHandler(svc))
-	fmt.Println("Сервер запущен на localhost:8080")
+	slog.Info("сервер запущен", "addr", "http://localhost:8080/")
 	err := http.ListenAndServe("localhost:8080", nil)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		slog.Error("сервер завершился с ошибкой", "err", err)
 		os.Exit(1)
 	}
 }

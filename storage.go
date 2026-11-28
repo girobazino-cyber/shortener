@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -45,13 +46,18 @@ func (s *Store) Get(code string) (string, bool) {
 }
 
 func (s *Store) staleCrone() {
+	countDeleted := 0
 	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for code, l := range s.links {
 		if now.Sub(l.lastSeen) >= 10*time.Second {
 			delete(s.links, code)
+			countDeleted++
 		}
+	}
+	if countDeleted > 0 {
+		slog.Info("уборка: удалены неиспользуемые ссылки", "deleted", countDeleted)
 	}
 }
 

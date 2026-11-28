@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 )
 
@@ -19,18 +20,23 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 		var req Url
 		errDecode := json.NewDecoder(r.Body).Decode(&req)
 		if errDecode != nil {
+			slog.Warn("кривой json при передаче", "err", errDecode)
 			http.Error(w, "Кривой Json", http.StatusBadRequest)
 			return
 		}
 		short, err := svc.Shorten(req.URL)
 		if errors.Is(err, ErrInvalidURL) {
+			slog.Warn("неправильная ссылка при передаче", "url", req.URL, req.URL, "err", err)
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		if err != nil {
+			slog.Error("ошибка со стороны сервиса", "url", req.URL, "err", err)
 			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		slog.Info("ссылка успешно создалась", "url", req.URL, "short", short)
 		json.NewEncoder(w).Encode(ShortenResponse{Short: short})
 	}
 }
