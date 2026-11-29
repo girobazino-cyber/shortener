@@ -38,6 +38,7 @@ func main() {
 	svc := NewService(store, baseUrl)
 	http.HandleFunc("POST /shorten", shortenHandler(svc))
 	http.HandleFunc("GET /{code}", redirectHandler(svc))
+	http.HandleFunc("GET /stats/{code}", statsHandler(svc))
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 	err := http.ListenAndServe(addr, nil)
 	if err != nil {

@@ -7,8 +7,10 @@ import (
 )
 
 type Link struct {
-	url      string
-	lastSeen time.Time
+	url       string
+	lastSeen  time.Time
+	createdAt time.Time
+	visits    int
 }
 
 type Store struct {
@@ -29,10 +31,44 @@ func (s *Store) Get(code string) (string, bool) {
 	l, ok := s.links[code]
 	if ok {
 		l.lastSeen = time.Now()
+		l.visits++
 		s.links[code] = l
 	}
 
 	return l.url, ok
+}
+
+func (s *Store) SaveNew(code, url string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	_, ok := s.links[code]
+	if ok {
+		return false
+	}
+	l := Link{
+		url:       url,
+		lastSeen:  now,
+		createdAt: now,
+	}
+	s.links[code] = l
+
+	return true
+}
+
+func (s *Store) GetStat(code string) (Stats, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	l, ok := s.links[code]
+	if !ok {
+		return Stats{}, false
+	}
+	return Stats{
+		URL:       l.url,
+		CreatedAt: l.createdAt,
+		LastVisit: l.lastSeen,
+		Visits:    l.visits,
+	}, true
 }
 
 func (s *Store) staleCrone() {
@@ -57,19 +93,4 @@ func (s *Store) croner(interval time.Duration) {
 	for range ticker.C {
 		s.staleCrone()
 	}
-}
-
-func (s *Store) SaveNew(code, url string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, ok := s.links[code]
-	if ok {
-		return false
-	}
-	l := Link{
-		url:      url,
-		lastSeen: time.Now(),
-	}
-	s.links[code] = l
-	return true
 }

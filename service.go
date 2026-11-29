@@ -3,16 +3,25 @@ package main
 import (
 	"errors"
 	"strings"
+	"time"
 )
 
 type StoreLinks interface {
 	Get(code string) (string, bool)
 	SaveNew(code, url string) bool
+	GetStat(code string) (Stats, bool)
 }
 
 type Service struct {
 	storage        StoreLinks
 	serviceAddress string
+}
+
+type Stats struct {
+	URL       string    `json:"url"`
+	Visits    int       `json:"visits"`
+	CreatedAt time.Time `json:"createdAt"`
+	LastVisit time.Time `json:"lastVisit"`
 }
 
 func NewService(store StoreLinks, baseURL string) *Service {
@@ -37,6 +46,10 @@ func (s *Service) Shorten(long string) (string, error) {
 	}
 	return "", ErrNoFreeCode
 
+}
+
+func (s *Service) Stats(code string) (Stats, bool) {
+	return s.storage.GetStat(code)
 }
 
 func (s *Service) Resolve(code string) (string, bool) {

@@ -51,4 +51,18 @@ func redirectHandler(svc *Service) http.HandlerFunc {
 		}
 		http.Redirect(w, r, long, http.StatusFound)
 	}
+
+}
+
+func statsHandler(svc *Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		code := r.PathValue("code")
+		stats, ok := svc.Stats(code)
+		if !ok {
+			http.Error(w, "такого нету", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		json.NewEncoder(w).Encode(stats)
+	}
 }

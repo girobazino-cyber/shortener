@@ -55,6 +55,14 @@ func (f *fakeStore) Get(code string) (string, bool) {
 	return url, ok
 }
 
+func (f *fakeStore) GetStat(code string) (Stats, bool) {
+	return Stats{}, false
+}
+
+func (f *countLies) GetStat(code string) (Stats, bool) {
+	return Stats{}, false
+}
+
 func TestShortenRetriesWhenBusy(t *testing.T) {
 	busy := newCountLies(2)
 	url := "https://go.dev"
