@@ -21,9 +21,24 @@ func envDuration(key string, def time.Duration) time.Duration {
 	return def
 }
 func main() {
+	linkTTL := envDuration("LINK_TTL", 10*time.Second)
+	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = "localhost:8080"
+	}
+
+	redisAddr := os.Getenv("REDIS_ADDR")
+	var storage StoreLinks
+	if redisAddr != "" {
+		redisStore := NewRedisStore(redisAddr, linkTTL)
+		storage = redisStore
+		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
+	} else {
+		mem := NewStore(linkTTL)
+		go mem.croner(interval)
+		storage = mem
+		slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
 	}
 
 	baseUrl := os.Getenv("BASE_URL")
@@ -31,11 +46,7 @@ func main() {
 		baseUrl = "http://localhost:8080/"
 	}
 
-	linkTTL := envDuration("LINK_TTL", 10*time.Second)
-	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
-	store := NewStore(linkTTL)
-	go store.croner(interval)
-	svc := NewService(store, baseUrl)
+	svc := NewService(storage, baseUrl)
 	http.HandleFunc("POST /shorten", shortenHandler(svc))
 	http.HandleFunc("GET /{code}", redirectHandler(svc))
 	http.HandleFunc("GET /stats/{code}", statsHandler(svc))
