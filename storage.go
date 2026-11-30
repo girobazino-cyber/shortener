@@ -38,13 +38,13 @@ func (s *Store) Get(code string) (string, bool) {
 	return l.url, ok
 }
 
-func (s *Store) SaveNew(code, url string) bool {
+func (s *Store) SaveNew(code, url string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
 	_, ok := s.links[code]
 	if ok {
-		return false
+		return false, nil
 	}
 	l := Link{
 		url:       url,
@@ -53,7 +53,7 @@ func (s *Store) SaveNew(code, url string) bool {
 	}
 	s.links[code] = l
 
-	return true
+	return true, nil
 }
 
 func (s *Store) GetStat(code string) (Stats, bool) {

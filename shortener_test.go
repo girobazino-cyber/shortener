@@ -25,28 +25,28 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{data: map[string]string{}}
 }
 
-func (f *countLies) SaveNew(code, url string) bool {
+func (f *countLies) SaveNew(code, url string) (bool, error) {
 	if f.calls < f.lieTimes {
 		f.calls++
-		return false
+		return false, nil
 	}
 	f.calls++
 	f.data[code] = url
-	return true
+	return true, nil
 }
 func (f *countLies) Get(code string) (string, bool) {
 	url, ok := f.data[code]
 	return url, ok
 }
 
-func (f *fakeStore) SaveNew(code, url string) bool {
+func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 	f.saveCalled = true
 	_, ok := f.data[code]
 	if ok {
-		return false
+		return false, nil
 	}
 	f.data[code] = url
-	return true
+	return true, nil
 
 }
 

@@ -2,13 +2,14 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
 
 type StoreLinks interface {
 	Get(code string) (string, bool)
-	SaveNew(code, url string) bool
+	SaveNew(code, url string) (bool, error)
 	GetStat(code string) (Stats, bool)
 }
 
@@ -39,7 +40,11 @@ func (s *Service) Shorten(long string) (string, error) {
 	}
 	for range maxAttempts {
 		code := randomCode(6)
-		if s.storage.SaveNew(code, long) {
+		ok, err := s.storage.SaveNew(code, long)
+		if err != nil {
+			return "", fmt.Errorf("сохранение ссылки: %w", err)
+		}
+		if ok {
 			short := s.serviceAddress + code
 			return short, nil
 		}
