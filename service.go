@@ -8,9 +8,9 @@ import (
 )
 
 type StoreLinks interface {
-	Get(code string) (string, bool)
+	Get(code string) (string, bool, error)
 	SaveNew(code, url string) (bool, error)
-	GetStat(code string) (Stats, bool)
+	GetStat(code string) (Stats, bool, error)
 }
 
 type Service struct {
@@ -53,10 +53,10 @@ func (s *Service) Shorten(long string) (string, error) {
 
 }
 
-func (s *Service) Stats(code string) (Stats, bool) {
+func (s *Service) Stats(code string) (Stats, bool, error) {
 	return s.storage.GetStat(code)
 }
 
-func (s *Service) Resolve(code string) (string, bool) {
+func (s *Service) Resolve(code string) (string, bool, error) {
 	return s.storage.Get(code)
 }

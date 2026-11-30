@@ -44,7 +44,12 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 func redirectHandler(svc *Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
-		long, ok := svc.Resolve(code)
+		long, ok, err := svc.Resolve(code)
+		if err != nil {
+			slog.Error("не удалось найти ссылку", "err", err, "code", code)
+			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+			return
+		}
 		if !ok {
 			http.Error(w, "такого нету", http.StatusNotFound)
 			return
@@ -57,7 +62,12 @@ func redirectHandler(svc *Service) http.HandlerFunc {
 func statsHandler(svc *Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
-		stats, ok := svc.Stats(code)
+		stats, ok, err := svc.Stats(code)
+		if err != nil {
+			slog.Error("не удалось получить статистику", "err", err, "code", code)
+			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+			return
+		}
 		if !ok {
 			http.Error(w, "такого нету", http.StatusNotFound)
 			return

@@ -24,7 +24,7 @@ func NewStore(ttl time.Duration) *Store {
 	return &Store{links: make(map[string]Link), linkTTL: ttl}
 }
 
-func (s *Store) Get(code string) (string, bool) {
+func (s *Store) Get(code string) (string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -35,7 +35,7 @@ func (s *Store) Get(code string) (string, bool) {
 		s.links[code] = l
 	}
 
-	return l.url, ok
+	return l.url, ok, nil
 }
 
 func (s *Store) SaveNew(code, url string) (bool, error) {
@@ -56,19 +56,19 @@ func (s *Store) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-func (s *Store) GetStat(code string) (Stats, bool) {
+func (s *Store) GetStat(code string) (Stats, bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	l, ok := s.links[code]
 	if !ok {
-		return Stats{}, false
+		return Stats{}, false, nil
 	}
 	return Stats{
 		URL:       l.url,
 		CreatedAt: l.createdAt,
 		LastVisit: l.lastSeen,
 		Visits:    l.visits,
-	}, true
+	}, true, nil
 }
 
 func (s *Store) staleCrone() {
