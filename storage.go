@@ -14,8 +14,7 @@ type Link struct {
 }
 
 type Store struct {
-	links map[string]Link // Код - длинная ссылка
-	// В ключе - маленькая ссылка(код), в значении - большая ссылка
+	links   map[string]Link
 	linkTTL time.Duration
 	mu      sync.RWMutex
 }

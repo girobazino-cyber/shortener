@@ -1,3 +1,4 @@
+// Shortener - программа для сокращения длинных ссылок.
 package main
 
 import (
@@ -7,6 +8,8 @@ import (
 	"time"
 )
 
+// envDuration читает переменную окружения по ключу key, парсит её в time.Duration и возвращает значение по умолчанию
+// def, если переменная не задана или некорректна.
 func envDuration(key string, def time.Duration) time.Duration {
 	if value := os.Getenv(key); value != "" {
 		parsed, err := time.ParseDuration(value)
@@ -24,18 +27,22 @@ func main() {
 	linkTTL := envDuration("LINK_TTL", 10*time.Second)
 	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
 	addr := os.Getenv("ADDR")
+
 	if addr == "" {
 		addr = "localhost:8080"
 	}
 
 	redisAddr := os.Getenv("REDIS_ADDR")
+
 	var storage StoreLinks
+
 	if redisAddr != "" {
 		redisStore := NewRedisStore(redisAddr, linkTTL)
 		storage = redisStore
 		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
 	} else {
 		mem := NewStore(linkTTL)
+		// Запускаем уборщик croner только для памяти: в Redis удаление по TTL работает автоматически.
 		go mem.croner(interval)
 		storage = mem
 		slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
