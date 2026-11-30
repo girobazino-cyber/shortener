@@ -1,11 +1,9 @@
 package main
 
 import (
-	"bufio"
 	"log/slog"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 )
 
@@ -42,21 +40,11 @@ func main() {
 	http.HandleFunc("GET /{code}", redirectHandler(svc))
 	http.HandleFunc("GET /stats/{code}", statsHandler(svc))
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
-	go func() {
-		err := http.ListenAndServe(addr, nil)
-		if err != nil {
-			slog.Error("сервер завершился с ошибкой", "err", err)
-			os.Exit(1)
-		}
-	}()
 
-	scanner := bufio.NewScanner(os.Stdin)
-	for scanner.Scan() {
-		cmd := strings.TrimSpace(scanner.Text())
-		if cmd == "/exit" || cmd == "/stop" {
-			slog.Info("Выключаю сервер", "addr", addr, "base_url", baseUrl)
-			break
-		}
+	err := http.ListenAndServe(addr, nil)
+	if err != nil {
+		slog.Error("сервер завершился с ошибкой", "err", err)
+		os.Exit(1)
 	}
 
 }
