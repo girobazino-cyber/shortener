@@ -51,7 +51,7 @@ func redirectHandler(svc *Service) http.HandlerFunc {
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return
 			}
-			slog.Error("не удалось найти ссылку", "err", err, "code", code)
+			slog.Error("Resolve вернул ошибку", "err", err, "code", code)
 			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 			return
 		}
@@ -70,7 +70,7 @@ func statsHandler(svc *Service) http.HandlerFunc {
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return
 			}
-			slog.Error("не удалось получить статистику", "err", err, "code", code)
+			slog.Error("Stats вернул ошибку", "err", err, "code", code)
 			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 			return
 		}
