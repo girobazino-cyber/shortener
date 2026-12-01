@@ -24,7 +24,7 @@ func envDuration(key string, def time.Duration) time.Duration {
 	return def
 }
 func main() {
-	linkTTL := envDuration("LINK_TTL", 10*time.Second)
+	linkTTL := envDuration("LINK_TTL", 10*time.Minute)
 	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
 	addr := os.Getenv("ADDR")
 
