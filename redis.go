@@ -28,7 +28,7 @@ func NewRedisStore(addr string, ttl time.Duration) *RedisStore {
 
 // SaveNew сохраняет ссылку одним хешем и ставит срок жизни.
 func (r *RedisStore) SaveNew(code, url string) (bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	// HSetNX работает атомарно и защищает от гонок: проверяет, что поля "url" ещё нет,
 	// и записывает его за одну операцию. Если поле уже существует, вернётся false.
@@ -62,7 +62,7 @@ func (r *RedisStore) SaveNew(code, url string) (bool, error) {
 // Get возвращает исходный URL по короткому коду.
 // При успешном поиске увеличивает счётчик visits, обновляет last_visit и продлевает TTL.
 func (r *RedisStore) Get(code string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	// В redis отсутствие ключа или поля возвращается как ошибка redis.Nil, а не пустая строка.
 	url, err := r.rdb.HGet(ctx, linkKey(code), "url").Result()
@@ -95,7 +95,7 @@ func (r *RedisStore) Get(code string) (string, error) {
 // GetStat возвращает статистику переходов по короткому коду.
 // Не обновляет счётчик просмотров, время визита и TTL ключа.
 func (r *RedisStore) GetStat(code string) (Stats, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	// HGetAll для несуществующего ключа возвращает пустую не nil мапу,
 	// поэтому проверяем len(st).
