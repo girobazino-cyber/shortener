@@ -2,18 +2,29 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
 
-type StoreLinks interface {
-	Get(code string) (string, bool)
-	SaveNew(code, url string) bool
-	GetStat(code string) (Stats, bool)
+type LinkRepository interface {
+	// Get возвращает длинную ссылку по коду и засчитывает переход.
+	// true, nil - нашлось; false, nil - такого кода нет; false, err - хранилище сломалось или недоступно.
+	Get(code string) (string, error)
+	// SaveNew сохраняет длинную ссылку по указанному коду фиксируя время создания
+	// и начальное время последнего использования.
+	// true, nil - ссылка успешно сохранилась; false, nil - код занят, попробуй другой; false, err - хранилище сломалось или недоступно.
+	SaveNew(code, url string) (bool, error)
+	// GetStat возвращает статистику ссылки по коду.
+	// true, nil - статистика успешно прочитана и передана; false, nil - такого кода нет; false, err - хранилище сломалось или недоступно.
+	// Не засчитывает переход и жизнь ссылки не продлевает.
+	GetStat(code string) (Stats, error)
 }
 
+var ErrNotFound = errors.New("строк не нашлось")
+
 type Service struct {
-	storage        StoreLinks
+	storage        LinkRepository
 	serviceAddress string
 }
 
@@ -24,7 +35,7 @@ type Stats struct {
 	LastVisit time.Time `json:"lastVisit"`
 }
 
-func NewService(store StoreLinks, baseURL string) *Service {
+func NewService(store LinkRepository, baseURL string) *Service {
 	return &Service{storage: store, serviceAddress: baseURL}
 }
 
@@ -39,7 +50,11 @@ func (s *Service) Shorten(long string) (string, error) {
 	}
 	for range maxAttempts {
 		code := randomCode(6)
-		if s.storage.SaveNew(code, long) {
+		ok, err := s.storage.SaveNew(code, long)
+		if err != nil {
+			return "", fmt.Errorf("сохранение ссылки: %w", err)
+		}
+		if ok {
 			short := s.serviceAddress + code
 			return short, nil
 		}
@@ -48,10 +63,10 @@ func (s *Service) Shorten(long string) (string, error) {
 
 }
 
-func (s *Service) Stats(code string) (Stats, bool) {
+func (s *Service) Stats(code string) (Stats, error) {
 	return s.storage.GetStat(code)
 }
 
-func (s *Service) Resolve(code string) (string, bool) {
+func (s *Service) Resolve(code string) (string, error) {
 	return s.storage.Get(code)
 }

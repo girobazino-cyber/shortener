@@ -14,8 +14,7 @@ type Link struct {
 }
 
 type Store struct {
-	links map[string]Link // Код - длинная ссылка
-	// В ключе - маленькая ссылка(код), в значении - большая ссылка
+	links   map[string]Link
 	linkTTL time.Duration
 	mu      sync.RWMutex
 }
@@ -24,27 +23,28 @@ func NewStore(ttl time.Duration) *Store {
 	return &Store{links: make(map[string]Link), linkTTL: ttl}
 }
 
-func (s *Store) Get(code string) (string, bool) {
+func (s *Store) Get(code string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	l, ok := s.links[code]
-	if ok {
-		l.lastSeen = time.Now()
-		l.visits++
-		s.links[code] = l
+	if !ok {
+		return "", ErrNotFound
 	}
+	l.lastSeen = time.Now()
+	l.visits++
+	s.links[code] = l
 
-	return l.url, ok
+	return l.url, nil
 }
 
-func (s *Store) SaveNew(code, url string) bool {
+func (s *Store) SaveNew(code, url string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
 	_, ok := s.links[code]
 	if ok {
-		return false
+		return false, nil
 	}
 	l := Link{
 		url:       url,
@@ -53,22 +53,22 @@ func (s *Store) SaveNew(code, url string) bool {
 	}
 	s.links[code] = l
 
-	return true
+	return true, nil
 }
 
-func (s *Store) GetStat(code string) (Stats, bool) {
+func (s *Store) GetStat(code string) (Stats, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	l, ok := s.links[code]
 	if !ok {
-		return Stats{}, false
+		return Stats{}, ErrNotFound
 	}
 	return Stats{
 		URL:       l.url,
 		CreatedAt: l.createdAt,
 		LastVisit: l.lastSeen,
 		Visits:    l.visits,
-	}, true
+	}, nil
 }
 
 func (s *Store) staleCrone() {

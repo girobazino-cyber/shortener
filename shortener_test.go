@@ -25,42 +25,48 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{data: map[string]string{}}
 }
 
-func (f *countLies) SaveNew(code, url string) bool {
+func (f *countLies) SaveNew(code, url string) (bool, error) {
 	if f.calls < f.lieTimes {
 		f.calls++
-		return false
+		return false, nil
 	}
 	f.calls++
 	f.data[code] = url
-	return true
+	return true, nil
 }
-func (f *countLies) Get(code string) (string, bool) {
+func (f *countLies) Get(code string) (string, error) {
 	url, ok := f.data[code]
-	return url, ok
+	if !ok {
+		return "", ErrNotFound
+	}
+	return url, nil
 }
 
-func (f *fakeStore) SaveNew(code, url string) bool {
+func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 	f.saveCalled = true
 	_, ok := f.data[code]
 	if ok {
-		return false
+		return false, nil
 	}
 	f.data[code] = url
-	return true
+	return true, nil
 
 }
 
-func (f *fakeStore) Get(code string) (string, bool) {
+func (f *fakeStore) Get(code string) (string, error) {
 	url, ok := f.data[code]
-	return url, ok
+	if !ok {
+		return "", ErrNotFound
+	}
+	return url, nil
 }
 
-func (f *fakeStore) GetStat(code string) (Stats, bool) {
-	return Stats{}, false
+func (f *fakeStore) GetStat(code string) (Stats, error) {
+	return Stats{}, ErrNotFound
 }
 
-func (f *countLies) GetStat(code string) (Stats, bool) {
-	return Stats{}, false
+func (f *countLies) GetStat(code string) (Stats, error) {
+	return Stats{}, ErrNotFound
 }
 
 func TestShortenRetriesWhenBusy(t *testing.T) {

@@ -44,9 +44,15 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 func redirectHandler(svc *Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
-		long, ok := svc.Resolve(code)
-		if !ok {
-			http.Error(w, "такого нету", http.StatusNotFound)
+		long, err := svc.Resolve(code)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				slog.Info("такого нету", "err", err, "code", code)
+				http.Error(w, "такого нету", http.StatusNotFound)
+				return
+			}
+			slog.Error("Resolve вернул ошибку", "err", err, "code", code)
+			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 			return
 		}
 		http.Redirect(w, r, long, http.StatusFound)
@@ -57,9 +63,15 @@ func redirectHandler(svc *Service) http.HandlerFunc {
 func statsHandler(svc *Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
-		stats, ok := svc.Stats(code)
-		if !ok {
-			http.Error(w, "такого нету", http.StatusNotFound)
+		stats, err := svc.Stats(code)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				slog.Info("такого нету", "err", err, "code", code)
+				http.Error(w, "такого нету", http.StatusNotFound)
+				return
+			}
+			slog.Error("Stats вернул ошибку", "err", err, "code", code)
+			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
