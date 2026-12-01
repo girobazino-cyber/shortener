@@ -61,66 +61,66 @@ func (r *RedisStore) SaveNew(code, url string) (bool, error) {
 
 // Get возвращает исходный URL по короткому коду.
 // При успешном поиске увеличивает счётчик visits, обновляет last_visit и продлевает TTL.
-func (r *RedisStore) Get(code string) (string, bool, error) {
+func (r *RedisStore) Get(code string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	// В redis отсутствие ключа или поля возвращается как ошибка redis.Nil, а не пустая строка.
 	url, err := r.rdb.HGet(ctx, linkKey(code), "url").Result()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
-			return "", false, nil
+			return "", ErrNotFound
 		}
-		return "", false, err
+		return "", err
 	}
 
 	err = r.rdb.HIncrBy(ctx, linkKey(code), "visits", 1).Err()
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 
 	now := time.Now().Format(time.RFC3339)
 	err = r.rdb.HSet(ctx, linkKey(code), "last_visit", now).Err()
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 
 	err = r.rdb.Expire(ctx, linkKey(code), r.ttl).Err()
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 
-	return url, true, nil
+	return url, nil
 }
 
-// GetStat возвращает статистику переходов по короткому коду и флаг found.
+// GetStat возвращает статистику переходов по короткому коду.
 // Не обновляет счётчик просмотров, время визита и TTL ключа.
-func (r *RedisStore) GetStat(code string) (Stats, bool, error) {
+func (r *RedisStore) GetStat(code string) (Stats, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	// HGetAll для несуществующего ключа возвращает пустую не nil мапу,
 	// поэтому проверяем len(st).
 	st, err := r.rdb.HGetAll(ctx, linkKey(code)).Result()
 	if err != nil {
-		return Stats{}, false, err
+		return Stats{}, err
 	}
 
 	if len(st) == 0 {
-		return Stats{}, false, nil
+		return Stats{}, ErrNotFound
 	}
 
 	visits, err := strconv.Atoi(st["visits"])
 	if err != nil {
-		return Stats{}, false, err
+		return Stats{}, err
 	}
 
 	createdAt, err := time.Parse(time.RFC3339, st["created_at"])
 	if err != nil {
-		return Stats{}, false, err
+		return Stats{}, err
 	}
 
 	lastVisit, err := time.Parse(time.RFC3339, st["last_visit"])
 	if err != nil {
-		return Stats{}, false, err
+		return Stats{}, err
 	}
 
 	stats := Stats{
@@ -130,5 +130,5 @@ func (r *RedisStore) GetStat(code string) (Stats, bool, error) {
 		LastVisit: lastVisit,
 	}
 
-	return stats, true, nil
+	return stats, nil
 }

@@ -10,7 +10,7 @@ import (
 type LinkRepository interface {
 	// Get возвращает длинную ссылку по коду и засчитывает переход.
 	// true, nil - нашлось; false, nil - такого кода нет; false, err - хранилище сломалось или недоступно.
-	Get(code string) (string, bool, error)
+	Get(code string) (string, error)
 	// SaveNew сохраняет длинную ссылку по указанному коду фиксируя время создания
 	// и начальное время последнего использования.
 	// true, nil - ссылка успешно сохранилась; false, nil - код занят, попробуй другой; false, err - хранилище сломалось или недоступно.
@@ -18,8 +18,10 @@ type LinkRepository interface {
 	// GetStat возвращает статистику ссылки по коду.
 	// true, nil - статистика успешно прочитана и передана; false, nil - такого кода нет; false, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
-	GetStat(code string) (Stats, bool, error)
+	GetStat(code string) (Stats, error)
 }
+
+var ErrNotFound = errors.New("строк не нашлось")
 
 type Service struct {
 	storage        LinkRepository
@@ -61,10 +63,10 @@ func (s *Service) Shorten(long string) (string, error) {
 
 }
 
-func (s *Service) Stats(code string) (Stats, bool, error) {
+func (s *Service) Stats(code string) (Stats, error) {
 	return s.storage.GetStat(code)
 }
 
-func (s *Service) Resolve(code string) (string, bool, error) {
+func (s *Service) Resolve(code string) (string, error) {
 	return s.storage.Get(code)
 }
