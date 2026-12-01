@@ -66,9 +66,10 @@ func (r *RedisStore) Get(code string) (string, bool, error) {
 	defer cancel()
 	// В redis отсутствие ключа или поля возвращается как ошибка redis.Nil, а не пустая строка.
 	url, err := r.rdb.HGet(ctx, linkKey(code), "url").Result()
-	if errors.Is(err, redis.Nil) {
-		return "", false, nil
-	} else if err != nil {
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return "", false, nil
+		}
 		return "", false, err
 	}
 
