@@ -34,7 +34,7 @@ func main() {
 
 	redisAddr := os.Getenv("REDIS_ADDR")
 
-	var storage StoreLinks
+	var storage LinkRepository
 
 	if redisAddr != "" {
 		redisStore := NewRedisStore(redisAddr, linkTTL)

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-type StoreLinks interface {
+type LinkRepository interface {
 	// Get возвращает длинную ссылку по коду и засчитывает переход.
 	// true, nil - нашлось; false, nil - такого кода нет; false, err - хранилище сломалось или недоступно.
 	Get(code string) (string, bool, error)
@@ -22,7 +22,7 @@ type StoreLinks interface {
 }
 
 type Service struct {
-	storage        StoreLinks
+	storage        LinkRepository
 	serviceAddress string
 }
 
@@ -33,7 +33,7 @@ type Stats struct {
 	LastVisit time.Time `json:"lastVisit"`
 }
 
-func NewService(store StoreLinks, baseURL string) *Service {
+func NewService(store LinkRepository, baseURL string) *Service {
 	return &Service{storage: store, serviceAddress: baseURL}
 }
 
