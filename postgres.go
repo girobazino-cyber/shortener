@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -28,4 +30,66 @@ func NewPostgresStore(ctx context.Context, connString string, ttl time.Duration)
 	}
 
 	return &PostgresStore{pdb: pool, ttl: ttl}, nil
+}
+func (p *PostgresStore) SaveNew(code, url string) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+	sqlCommand := `
+		INSERT INTO link (code, url, visits, created_at, last_seen)
+		VALUES ($1, $2, 0, NOW(), NOW())
+		ON CONFLICT (code) DO NOTHING
+	`
+	res, err := p.pdb.Exec(ctx, sqlCommand, code, url)
+	if err != nil {
+		return false, err
+	}
+	if res.RowsAffected() == 0 {
+		return false, nil
+	}
+
+	return true, nil
+}
+
+func (p *PostgresStore) Get(code string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+	sqlCommand := `
+		UPDATE link 
+		SET visits = visits + 1, last_seen = NOW() 
+		WHERE code = $1 AND last_seen >= $2
+		RETURNING url
+`
+	var url string
+	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(&url)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", ErrNotFound
+		}
+		return "", err
+	}
+	return url, nil
+}
+
+func (p *PostgresStore) GetStat(code string) (Stats, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+	sqlCommand := `
+		SELECT url, visits, created_at, last_seen
+		FROM link
+		WHERE code = $1 AND last_seen >= $2
+`
+	var stat Stats
+	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(
+		&stat.URL,
+		&stat.Visits,
+		&stat.CreatedAt,
+		&stat.LastVisit,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Stats{}, ErrNotFound
+		}
+		return Stats{}, err
+	}
+	return stat, nil
 }
