@@ -48,6 +48,7 @@ func main() {
 			slog.Error("не удалось подключиться к postgres", "err", err)
 			os.Exit(1)
 		}
+		go postgresStorage.croner(interval)
 		storage = postgresStorage
 		slog.Info("используется Postgres хранилище")
 
@@ -58,7 +59,6 @@ func main() {
 
 	} else {
 		mem := NewStore(linkTTL)
-		// Запускаем уборщик croner только для памяти: в Redis удаление по TTL работает автоматически.
 		go mem.croner(interval)
 		storage = mem
 		slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
@@ -80,5 +80,4 @@ func main() {
 		slog.Error("сервер завершился с ошибкой", "err", err)
 		os.Exit(1)
 	}
-
 }

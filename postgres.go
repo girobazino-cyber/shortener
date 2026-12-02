@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -92,4 +93,27 @@ func (p *PostgresStore) GetStat(code string) (Stats, error) {
 		return Stats{}, err
 	}
 	return stat, nil
+}
+
+func (p *PostgresStore) staleCrone() {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	res, err := p.pdb.Exec(ctx, "DELETE FROM link WHERE last_seen < $1", time.Now().Add(-p.ttl))
+	if err != nil {
+		slog.Error("ошибка при очистке неиспользуемых ссылок в postgres", "err", err)
+		return
+	}
+	countDeleted := res.RowsAffected()
+	if countDeleted > 0 {
+		slog.Info("уборка: удалены неиспользуемые ссылки", "deleted", countDeleted)
+	}
+}
+
+func (p *PostgresStore) croner(interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for range ticker.C {
+		p.staleCrone()
+	}
 }
