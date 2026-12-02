@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"os"
@@ -33,13 +34,28 @@ func main() {
 	}
 
 	redisAddr := os.Getenv("REDIS_ADDR")
-
+	dbURL := os.Getenv("DATABASE_URL")
 	var storage LinkRepository
 
-	if redisAddr != "" {
+	if dbURL != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if redisAddr != "" {
+			slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
+		}
+		postgresStorage, err := NewPostgresStore(ctx, dbURL, linkTTL)
+		if err != nil {
+			slog.Error("не удалось подключиться к postgres", "err", err)
+			os.Exit(1)
+		}
+		storage = postgresStorage
+		slog.Info("используется Postgres хранилище")
+
+	} else if redisAddr != "" {
 		redisStore := NewRedisStore(redisAddr, linkTTL)
 		storage = redisStore
 		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
+
 	} else {
 		mem := NewStore(linkTTL)
 		// Запускаем уборщик croner только для памяти: в Redis удаление по TTL работает автоматически.
