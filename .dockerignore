@@ -1,0 +1,8 @@
+.idea/
+shortener
+.git
+*.md
+shortener_two_flows.png
+compose.yaml
+Dockerfile
+
