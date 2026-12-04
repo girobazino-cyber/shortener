@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: shortener
+      POSTGRES_PASSWORD: shortener
+      POSTGRES_DB: links
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+  redis:
+    image: redis:8
+    ports:
+      - "6380:6379"
+
+
+
+volumes:
+  pgdata:
+  redis_data:
