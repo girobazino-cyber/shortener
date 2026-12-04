@@ -61,6 +61,27 @@ DATABASE_URL=postgres://<user>@localhost:5432/links go run .
 
 Остановить Postgres: `brew services stop postgresql@19`.
 
+### Запуск через Docker
+
+1. Поднимите Postgres в фоне:
+```bash
+docker compose up -d
+```
+2. Примените миграции:
+```bash
+goose -dir migrations postgres "postgres://shortener:shortener@localhost:5433/links" up
+```
+3. Запустите сервис:
+```bash
+DATABASE_URL=postgres://shortener:shortener@localhost:5433/links go run .
+```
+4. Остановите контейнер:
+```bash
+docker compose down
+```
+
+> **Внимание:** `docker compose down -v` удаляет и volume с данными. База будет стёрта вместе со всеми ссылками, и миграции придётся применить заново.
+
 ### Запуск с Redis
 
 Установите Redis через Homebrew и запустите его в фоне:
