@@ -63,19 +63,15 @@ DATABASE_URL=postgres://<user>@localhost:5432/links go run .
 
 ### Запуск через Docker
 
-1. Поднять Postgres, Redis и сервис.
+1. Поднимите Postgres, Redis и сервис (миграции применятся автоматически при запуске):
 ```bash
 docker compose up -d --build
 ```
-2. Примените миграции:
-```bash
-goose -dir migrations postgres "postgres://shortener:shortener@localhost:5433/links" up
-```
-3. Проверка:
+2. Проверка:
 ```bash
 curl -X POST -d '{"url":"https://go.dev"}' http://localhost:8080/shorten
 ```
-4. Остановите контейнер:
+3. Остановите контейнер:
 ```bash
 docker compose down
 ```
