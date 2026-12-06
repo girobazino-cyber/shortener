@@ -69,13 +69,15 @@ func main() {
 		baseUrl = "http://localhost:8080/"
 	}
 
+	mux := http.NewServeMux()
+
 	svc := NewService(storage, baseUrl)
-	http.HandleFunc("POST /shorten", shortenHandler(svc))
-	http.HandleFunc("GET /{code}", redirectHandler(svc))
-	http.HandleFunc("GET /stats/{code}", statsHandler(svc))
+	mux.HandleFunc("POST /shorten", shortenHandler(svc))
+	mux.HandleFunc("GET /{code}", redirectHandler(svc))
+	mux.HandleFunc("GET /stats/{code}", statsHandler(svc))
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 
-	err := http.ListenAndServe(addr, nil)
+	err := http.ListenAndServe(addr, withLogging(withRecover(mux)))
 	if err != nil {
 		slog.Error("сервер завершился с ошибкой", "err", err)
 		os.Exit(1)
