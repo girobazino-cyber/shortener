@@ -77,7 +77,7 @@ func main() {
 	mux.HandleFunc("GET /stats/{code}", statsHandler(svc))
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 
-	err := http.ListenAndServe(addr, withLogging(mux))
+	err := http.ListenAndServe(addr, withLogging(withRecover(mux)))
 	if err != nil {
 		slog.Error("сервер завершился с ошибкой", "err", err)
 		os.Exit(1)

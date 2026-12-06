@@ -33,3 +33,15 @@ func withLogging(next http.Handler) http.Handler {
 		)
 	})
 }
+
+func withRecover(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				slog.Error("паника в хэндлере", "path", r.URL.Path, "panic", rec)
+				http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, r) //вызвали хендлер
+	})
+}
