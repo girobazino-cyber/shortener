@@ -55,3 +55,31 @@ func TestPostgresSaveAndGet(t *testing.T) {
 		t.Fatalf("ожидали URL %s, получили %s", url, gotURL)
 	}
 }
+
+func TestPostgresStore_SaveNewDuplicate(t *testing.T) {
+	store := newTestPostgres(t)
+	code := "dup"
+	urlFirst := "https://go.dev"
+	urlSecond := "https://www.youtube.com"
+	saveFirst, err := store.SaveNew(code, urlFirst)
+	if err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+	if !saveFirst {
+		t.Fatalf("ожидали true при сохранении новой записи, получили false")
+	}
+	saveSecond, err := store.SaveNew(code, urlSecond)
+	if err != nil {
+		t.Fatalf("ожидали отсутствие ошибки при дубликате, получили: %v", err)
+	}
+	if saveSecond {
+		t.Fatalf("ожидали false при уже существующего кода, получили true")
+	}
+	gotUrl, err := store.Get(code)
+	if err != nil {
+		t.Fatalf("ошибка при получении ссылки: %v", err)
+	}
+	if gotUrl != urlFirst {
+		t.Fatalf("Ожидали что первая ссылка будет %s, получили %s", urlFirst, gotUrl)
+	}
+}
