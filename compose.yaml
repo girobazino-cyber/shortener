@@ -1,0 +1,52 @@
+services:     ##все части приложения которые будем запускать в контейнерах
+  migrate: # сервис миграции
+    depends_on:
+      postgres:
+        condition: service_healthy #проверяем что бд работает
+    image: shortener-migrate #название образа который соберется
+    build:
+      context: . #откуда берем, то есть точка значит ОТСЮДА
+      target: migrate
+    environment:
+      GOOSE_DRIVER: postgres #тип бд
+      GOOSE_DBSTRING: postgres://shortener:shortener@postgres:5432/links #постгрес слушает свой родной порт 5432
+      GOOSE_MIGRATION_DIR: /migrations
+  postgres:   ##сервис postgres
+    image: postgres:19 #готовый образ, скачивается из Docker hub.
+    environment: #блок переменных окружения для контейнера ИМЯ:значение
+      POSTGRES_USER: shortener #пользователь
+      POSTGRES_PASSWORD: shortener #пароль
+      POSTGRES_DB: links  #сама бд которую мы назвали links
+    healthcheck: # проверка работает ли бд
+      test: ["CMD-SHELL", "pg_isready -U shortener -d links"]
+      interval: 2s #как часто проверять
+      timeout: 3s #сколько ждать ответ
+      retries: 10 #сколько неудач подряд прежде чем объявить контейнер нездоровым
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+  redis: ##сервис redis
+    image: redis:8 #готовый образ скачивает из Docker hub.
+    ports:
+      - "6380:6379"
+  backend: ##сервис backend
+    depends_on:
+      postgres:
+        condition: service_healthy #проверяем что бд работает
+      migrate:
+        condition: service_completed_successfully # ждем, пока миграция отработает
+    image: shortener #название образа
+    build:
+      context: . #откуда берем, то есть точка значит ОТСЮДА
+      target: app
+    environment:
+      ADDR: ":8080"
+      BASE_URL: http://localhost:8080/
+      DATABASE_URL: postgres://shortener:shortener@postgres:5432/links #постгрес слушает свой родной порт 5432
+    ports:
+      - "8080:8080"
+
+
+volumes:
+  pgdata:
