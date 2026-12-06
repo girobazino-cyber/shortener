@@ -1,0 +1,57 @@
+package main
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+)
+
+func newTestPostgres(t *testing.T) *PostgresStore {
+	t.Helper()
+
+	ttl := 10 * time.Minute
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL не задан, пропускаю тест Postgres")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	storage, err := NewPostgresStore(ctx, url, ttl)
+	if err != nil {
+		t.Fatalf("не удалось подключиться к postgres: %v", err)
+	}
+	sqlCommand := `
+		TRUNCATE link;
+`
+	t.Cleanup(func() {
+		storage.pdb.Close()
+	})
+	_, err = storage.pdb.Exec(ctx, sqlCommand)
+	if err != nil {
+		t.Fatalf("не удалось очистить таблицу link: %v", err)
+	}
+	return storage
+}
+
+func TestPostgresSaveAndGet(t *testing.T) {
+	store := newTestPostgres(t)
+	code := "test1"
+	url := "https://go.dev"
+	//нужно сначала проверить SaveNew
+	save, err := store.SaveNew(code, url)
+	if err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+	if !save {
+		t.Fatalf("ожидали true при сохранении новой записи, получили false")
+	}
+	//затем проверить Get
+	gotURL, err := store.Get(code)
+	if err != nil {
+		t.Fatalf("ошибка при получении ссылки: %v", err)
+	}
+	if gotURL != url {
+		t.Fatalf("ожидали URL %s, получили %s", url, gotURL)
+	}
+}
