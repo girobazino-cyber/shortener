@@ -97,3 +97,36 @@ func TestPostgresStore_GetNotFound(t *testing.T) {
 	}
 
 }
+
+func TestPostgresStore_GetAndGetStatExpired(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	store := newTestPostgres(t)
+	code := "old"
+	url := "https://go.dev"
+	save, err := store.SaveNew(code, url)
+	if err != nil {
+		t.Fatalf("Ошибка при сохранении ссылки: %v", err)
+	}
+	if !save {
+		t.Fatalf("ожидали true при сохранении новой записи, получили false")
+	}
+	sqlCommand := `UPDATE link
+					SET last_seen = NOW() - INTERVAL '20 minutes'
+					WHERE code = $1
+`
+	_, err = store.pdb.Exec(ctx, sqlCommand, code)
+	if err != nil {
+		t.Fatalf("не удалось обновить last_seen: %v", err)
+	}
+
+	_, err = store.Get(code)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ожидали ошибку ErrNotFound у Get, получили: %v", err)
+	}
+	_, err = store.GetStat(code)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ожидали ошибку ErrNotFound у GetStat, получили: %v", err)
+	}
+
+}
