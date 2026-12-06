@@ -9,16 +9,16 @@ services:     ##все части приложения которые будем
       target: migrate
     environment:
       GOOSE_DRIVER: postgres #тип бд
-      GOOSE_DBSTRING: postgres://shortener:shortener@postgres:5432/links #постгрес слушает свой родной порт 5432
+      GOOSE_DBSTRING: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB} #постгрес слушает свой родной порт 5432
       GOOSE_MIGRATION_DIR: /migrations
   postgres:   ##сервис postgres
     image: postgres:19 #готовый образ, скачивается из Docker hub.
     environment: #блок переменных окружения для контейнера ИМЯ:значение
-      POSTGRES_USER: shortener #пользователь
-      POSTGRES_PASSWORD: shortener #пароль
-      POSTGRES_DB: links  #сама бд которую мы назвали links
+      POSTGRES_USER: ${POSTGRES_USER} #пользователь
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD} #пароль
+      POSTGRES_DB: ${POSTGRES_DB}
     healthcheck: # проверка работает ли бд
-      test: ["CMD-SHELL", "pg_isready -U shortener -d links"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 2s #как часто проверять
       timeout: 3s #сколько ждать ответ
       retries: 10 #сколько неудач подряд прежде чем объявить контейнер нездоровым
@@ -43,7 +43,7 @@ services:     ##все части приложения которые будем
     environment:
       ADDR: ":8080"
       BASE_URL: http://localhost:8080/
-      DATABASE_URL: postgres://shortener:shortener@postgres:5432/links #постгрес слушает свой родной порт 5432
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB} #постгрес слушает свой родной порт 5432
     ports:
       - "8080:8080"
 
