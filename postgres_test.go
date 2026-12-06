@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -82,4 +83,17 @@ func TestPostgresStore_SaveNewDuplicate(t *testing.T) {
 	if gotUrl != urlFirst {
 		t.Fatalf("Ожидали что первая ссылка будет %s, получили %s", urlFirst, gotUrl)
 	}
+}
+func TestPostgresStore_GetNotFound(t *testing.T) {
+	//проверить Get по несуществующему коду
+	store := newTestPostgres(t)
+	codeFalse := "nope"
+	gotUrl, err := store.Get(codeFalse)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ожидали ошибку ErrNotFound, получили: %v", err)
+	}
+	if gotUrl != "" {
+		t.Fatalf("ожидали пустой URL, получили: %s", gotUrl)
+	}
+
 }
