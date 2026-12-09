@@ -3,35 +3,65 @@ package main
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
+
+	"database/sql"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 func newTestPostgres(t *testing.T) *PostgresStore {
 	t.Helper()
 
 	ttl := 10 * time.Minute
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL не задан, пропускаю тест Postgres")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
 	defer cancel()
-	storage, err := NewPostgresStore(ctx, url, ttl)
+	ctr, err := postgres.Run(ctx, "postgres:19",
+		postgres.WithDatabase("links"),
+		postgres.WithPassword("shortener"),
+		postgres.WithUsername("test"),
+		postgres.BasicWaitStrategies(),
+	)
+	testcontainers.CleanupContainer(t, ctr)
+	if err != nil {
+		t.Fatalf("не удалось запустить контейнер postgres: %v", err)
+	}
+
+	connStr, err := ctr.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		t.Fatalf("не удалось получить строку подключения: %v", err)
+	}
+
+	db, err := sql.Open("pgx", connStr)
+	if err != nil {
+		t.Fatalf("не удалось подключиться к sql базе: %v", err)
+	}
+	defer db.Close()
+	err = goose.SetDialect("postgres")
+	if err != nil {
+		t.Fatalf("не удалось выбрать диалект goose: %v", err)
+	}
+
+	err = goose.Up(db, "migrations")
+	if err != nil {
+		t.Fatalf("не удалось применить миграции: %v", err)
+	}
+
+	storage, err := NewPostgresStore(ctx, connStr, ttl)
 	if err != nil {
 		t.Fatalf("не удалось подключиться к postgres: %v", err)
 	}
-	sqlCommand := `
-		TRUNCATE link;
-`
+
 	t.Cleanup(func() {
 		storage.pdb.Close()
 	})
-	_, err = storage.pdb.Exec(ctx, sqlCommand)
-	if err != nil {
-		t.Fatalf("не удалось очистить таблицу link: %v", err)
-	}
+
 	return storage
 }
 
