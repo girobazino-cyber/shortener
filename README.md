@@ -63,18 +63,29 @@ DATABASE_URL=postgres://<user>@localhost:5432/links go run .
 
 ### Запуск через Docker
 
-1. Поднимите Postgres, Redis и сервис (миграции применятся автоматически при запуске):
+1. Создайте `.env` из примера и впишите свой пароль:
+```bash
+cp .env.example .env
+```
+`.env` в git не попадает (он в `.gitignore`), а `.env.example` лежит в репозитории как шаблон.
+
+2. Поднимите Postgres, Redis и сервис (миграции применятся автоматически при запуске):
 ```bash
 docker compose up -d --build
 ```
-2. Проверка:
+
+3. Проверка:
 ```bash
 curl -X POST -d '{"url":"https://go.dev"}' http://localhost:8080/shorten
 ```
-3. Остановите контейнер:
+
+4. Остановите контейнеры:
 ```bash
 docker compose down
 ```
+
+> Пароль Postgres применяется только при первом создании базы. Если поменяли `POSTGRES_PASSWORD`
+> после этого, пересоздайте volume (данные удалятся): `docker compose down -v`, затем снова `up`.
 
 > **Внимание:** `docker compose down -v` удаляет и volume с данными. База будет стёрта вместе со всеми ссылками, и миграции придётся применить заново.
 
