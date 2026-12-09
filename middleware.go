@@ -12,6 +12,7 @@ type statusRecorder struct {
 	http.ResponseWriter
 	status int // А сюда запомним статус
 	body   bytes.Buffer
+	debug  bool
 }
 
 func (s *statusRecorder) WriteHeader(code int) {
@@ -20,7 +21,9 @@ func (s *statusRecorder) WriteHeader(code int) {
 }
 
 func (s *statusRecorder) Write(b []byte) (int, error) {
-	s.body.Write(b)
+	if s.debug {
+		s.body.Write(b)
+	}
 	return s.ResponseWriter.Write(b)
 }
 
@@ -36,6 +39,7 @@ func withLogging(next http.Handler) http.Handler {
 		st := &statusRecorder{
 			ResponseWriter: w,
 			status:         http.StatusOK,
+			debug:          debug,
 		}
 		next.ServeHTTP(st, r) //вызвали хендлер
 
