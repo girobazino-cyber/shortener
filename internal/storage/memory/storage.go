@@ -1,4 +1,4 @@
-package main
+package memory
 
 import (
 	"log/slog"
@@ -88,7 +88,7 @@ func (s *Store) staleCrone() {
 	}
 }
 
-func (s *Store) croner(interval time.Duration) {
+func (s *Store) Croner(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for range ticker.C {

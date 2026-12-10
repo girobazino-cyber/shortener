@@ -6,6 +6,9 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"shortener/internal/storage/memory"
+	"shortener/internal/storage/postgres"
+	"shortener/internal/storage/redis"
 	"time"
 )
 
@@ -52,23 +55,23 @@ func main() {
 		if redisAddr != "" {
 			slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
 		}
-		postgresStorage, err := NewPostgresStore(ctx, dbURL, linkTTL)
+		postgresStorage, err := postgres.NewPostgresStore(ctx, dbURL, linkTTL)
 		if err != nil {
 			slog.Error("не удалось подключиться к postgres", "err", err)
 			os.Exit(1)
 		}
-		go postgresStorage.croner(interval)
+		go postgresStorage.Croner(interval)
 		storage = postgresStorage
 		slog.Info("используется Postgres хранилище")
 
 	} else if redisAddr != "" {
-		redisStore := NewRedisStore(redisAddr, linkTTL)
+		redisStore := redis.NewRedisStore(redisAddr, linkTTL)
 		storage = redisStore
 		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
 
 	} else {
-		mem := NewStore(linkTTL)
-		go mem.croner(interval)
+		mem := memory.NewStore(linkTTL)
+		go mem.Croner(interval)
 		storage = mem
 		slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
 	}

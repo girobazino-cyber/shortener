@@ -1,4 +1,4 @@
-package main
+package postgres
 
 import (
 	"context"
@@ -48,7 +48,7 @@ func newTestPostgres(t *testing.T) *PostgresStore {
 		t.Fatalf("не удалось выбрать диалект goose: %v", err)
 	}
 
-	err = goose.Up(db, "migrations")
+	err = goose.Up(db, "../../../migrations")
 	if err != nil {
 		t.Fatalf("не удалось применить миграции: %v", err)
 	}

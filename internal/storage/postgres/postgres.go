@@ -1,4 +1,4 @@
-package main
+package postgres
 
 import (
 	"context"
@@ -111,7 +111,7 @@ func (p *PostgresStore) staleCrone() {
 	}
 }
 
-func (p *PostgresStore) croner(interval time.Duration) {
+func (p *PostgresStore) Croner(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for range ticker.C {
