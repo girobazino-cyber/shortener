@@ -25,6 +25,15 @@ func envDuration(key string, def time.Duration) time.Duration {
 	return def
 }
 func main() {
+	level := slog.LevelInfo
+	if os.Getenv("LOG_LEVEL") == "debug" {
+		level = slog.LevelDebug
+	}
+
+	opts := &slog.HandlerOptions{Level: level}
+	logger := slog.New(slog.NewTextHandler(os.Stdout, opts))
+	slog.SetDefault(logger)
+
 	linkTTL := envDuration("LINK_TTL", 10*time.Minute)
 	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
 	addr := os.Getenv("ADDR")
@@ -68,7 +77,6 @@ func main() {
 	if baseUrl == "" {
 		baseUrl = "http://localhost:8080/"
 	}
-
 	mux := http.NewServeMux()
 
 	svc := NewService(storage, baseUrl)

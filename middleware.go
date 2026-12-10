@@ -1,14 +1,18 @@
 package main
 
 import (
+	"bytes"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
 )
 
 type statusRecorder struct {
-	http.ResponseWriter     // Встроили: Write, Header и всё остальное работает как обычно
-	status              int // А сюда запомним статус
+	http.ResponseWriter
+	status int // А сюда запомним статус
+	body   bytes.Buffer
+	debug  bool
 }
 
 func (s *statusRecorder) WriteHeader(code int) {
@@ -16,14 +20,32 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+func (s *statusRecorder) Write(b []byte) (int, error) {
+	if s.debug {
+		s.body.Write(b)
+	}
+	return s.ResponseWriter.Write(b)
+}
+
 func withLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now() //ДО: запомнили время
+		debug := slog.Default().Enabled(r.Context(), slog.LevelDebug)
+		if debug {
+			bodyBytes, _ := io.ReadAll(r.Body)
+			r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+			slog.Debug("тело запроса", "body", string(bodyBytes), "path", r.URL.Path)
+		}
 		st := &statusRecorder{
 			ResponseWriter: w,
 			status:         http.StatusOK,
+			debug:          debug,
 		}
 		next.ServeHTTP(st, r) //вызвали хендлер
+
+		if debug {
+			slog.Debug("тело ответа", "body", st.body.String())
+		}
 
 		slog.Info("запрос",
 			"method", r.Method,
