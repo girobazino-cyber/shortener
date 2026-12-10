@@ -10,6 +10,7 @@ import (
 	"shortener/internal/storage/memory"
 	"shortener/internal/storage/postgres"
 	"shortener/internal/storage/redis"
+	httptransport "shortener/internal/transport/http"
 	"time"
 )
 
@@ -84,12 +85,12 @@ func main() {
 	mux := http.NewServeMux()
 
 	svc := service.NewService(storage, baseUrl)
-	mux.HandleFunc("POST /shorten", shortenHandler(svc))
-	mux.HandleFunc("GET /{code}", redirectHandler(svc))
-	mux.HandleFunc("GET /stats/{code}", statsHandler(svc))
+	mux.HandleFunc("POST /shorten", httptransport.ShortenHandler(svc))
+	mux.HandleFunc("GET /{code}", httptransport.RedirectHandler(svc))
+	mux.HandleFunc("GET /stats/{code}", httptransport.StatsHandler(svc))
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 
-	err := http.ListenAndServe(addr, withLogging(withRecover(mux)))
+	err := http.ListenAndServe(addr, httptransport.WithLogging(httptransport.WithRecover(mux)))
 	if err != nil {
 		slog.Error("сервер завершился с ошибкой", "err", err)
 		os.Exit(1)

@@ -1,4 +1,4 @@
-package main
+package http
 
 import (
 	"encoding/json"
@@ -17,7 +17,7 @@ type ShortenResponse struct {
 	Short string `json:"short"`
 }
 
-func shortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
+func ShortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req Url
 		errDecode := json.NewDecoder(r.Body).Decode(&req)
@@ -43,7 +43,7 @@ func shortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- со
 	}
 }
 
-func redirectHandler(svc *service.Service) http.HandlerFunc {
+func RedirectHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		long, err := svc.Resolve(code)
@@ -62,7 +62,7 @@ func redirectHandler(svc *service.Service) http.HandlerFunc {
 
 }
 
-func statsHandler(svc *service.Service) http.HandlerFunc {
+func StatsHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		stats, err := svc.Stats(code)

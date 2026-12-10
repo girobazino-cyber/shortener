@@ -1,4 +1,4 @@
-package main
+package http
 
 import (
 	"bytes"
@@ -27,7 +27,7 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 	return s.ResponseWriter.Write(b)
 }
 
-func withLogging(next http.Handler) http.Handler {
+func WithLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now() //ДО: запомнили время
 		debug := slog.Default().Enabled(r.Context(), slog.LevelDebug)
@@ -56,7 +56,7 @@ func withLogging(next http.Handler) http.Handler {
 	})
 }
 
-func withRecover(next http.Handler) http.Handler {
+func WithRecover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
