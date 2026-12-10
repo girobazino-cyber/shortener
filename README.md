@@ -54,7 +54,7 @@ goose -dir migrations postgres "postgres://<user>@localhost:5432/links" up
 ```
 Запустите сервис:
 ```bash
-DATABASE_URL=postgres://<user>@localhost:5432/links go run .
+DATABASE_URL=postgres://<user>@localhost:5432/links go run ./cmd/shortener
 ```
 В логе должно появиться `используется Postgres хранилище`. Если Postgres недоступен, сервис не запустится и завершится с ошибкой `ping postgres`.
 
@@ -103,17 +103,17 @@ redis-cli ping
 ```
 Запустите сервис, указав адрес Redis (по умолчанию Redis слушает порт `6379`):
 ```bash
-REDIS_ADDR=localhost:6379 LINK_TTL=1h go run .
+REDIS_ADDR=localhost:6379 LINK_TTL=1h go run ./cmd/shortener
 ```
 Остановить Redis: `brew services stop redis`.
 
 ### Запустите сервер со стандартными настройками:
    ```bash
-   go run .
+   go run ./cmd/shortener
    ```    
 Или передайте свои переменные окружения при запуске:
    ```bash
-   ADDR=localhost:9090 BASE_URL=http://localhost:9090/ LINK_TTL=10m CLEANUP_INTERVAL=1m go run .
+   ADDR=localhost:9090 BASE_URL=http://localhost:9090/ LINK_TTL=10m CLEANUP_INTERVAL=1m go run ./cmd/shortener
    ```
 ## API
 ### 1. Сократить ссылку

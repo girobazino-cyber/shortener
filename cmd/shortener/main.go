@@ -6,6 +6,11 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"shortener/internal/service"
+	"shortener/internal/storage/memory"
+	"shortener/internal/storage/postgres"
+	"shortener/internal/storage/redis"
+	httptransport "shortener/internal/transport/http"
 	"time"
 )
 
@@ -44,7 +49,7 @@ func main() {
 
 	redisAddr := os.Getenv("REDIS_ADDR")
 	dbURL := os.Getenv("DATABASE_URL")
-	var storage LinkRepository
+	var storage service.LinkRepository
 
 	if dbURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -52,23 +57,23 @@ func main() {
 		if redisAddr != "" {
 			slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
 		}
-		postgresStorage, err := NewPostgresStore(ctx, dbURL, linkTTL)
+		postgresStorage, err := postgres.NewPostgresStore(ctx, dbURL, linkTTL)
 		if err != nil {
 			slog.Error("не удалось подключиться к postgres", "err", err)
 			os.Exit(1)
 		}
-		go postgresStorage.croner(interval)
+		go postgresStorage.Croner(interval)
 		storage = postgresStorage
 		slog.Info("используется Postgres хранилище")
 
 	} else if redisAddr != "" {
-		redisStore := NewRedisStore(redisAddr, linkTTL)
+		redisStore := redis.NewRedisStore(redisAddr, linkTTL)
 		storage = redisStore
 		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
 
 	} else {
-		mem := NewStore(linkTTL)
-		go mem.croner(interval)
+		mem := memory.NewStore(linkTTL)
+		go mem.Croner(interval)
 		storage = mem
 		slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
 	}
@@ -79,13 +84,13 @@ func main() {
 	}
 	mux := http.NewServeMux()
 
-	svc := NewService(storage, baseUrl)
-	mux.HandleFunc("POST /shorten", shortenHandler(svc))
-	mux.HandleFunc("GET /{code}", redirectHandler(svc))
-	mux.HandleFunc("GET /stats/{code}", statsHandler(svc))
+	svc := service.NewService(storage, baseUrl)
+	mux.HandleFunc("POST /shorten", httptransport.ShortenHandler(svc))
+	mux.HandleFunc("GET /{code}", httptransport.RedirectHandler(svc))
+	mux.HandleFunc("GET /stats/{code}", httptransport.StatsHandler(svc))
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 
-	err := http.ListenAndServe(addr, withLogging(withRecover(mux)))
+	err := http.ListenAndServe(addr, httptransport.WithLogging(httptransport.WithRecover(mux)))
 	if err != nil {
 		slog.Error("сервер завершился с ошибкой", "err", err)
 		os.Exit(1)

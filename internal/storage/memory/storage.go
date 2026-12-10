@@ -1,7 +1,8 @@
-package main
+package memory
 
 import (
 	"log/slog"
+	"shortener/internal/domain"
 	"sync"
 	"time"
 )
@@ -29,7 +30,7 @@ func (s *Store) Get(code string) (string, error) {
 
 	l, ok := s.links[code]
 	if !ok {
-		return "", ErrNotFound
+		return "", domain.ErrNotFound
 	}
 	l.lastSeen = time.Now()
 	l.visits++
@@ -56,14 +57,14 @@ func (s *Store) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-func (s *Store) GetStat(code string) (Stats, error) {
+func (s *Store) GetStat(code string) (domain.Stats, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	l, ok := s.links[code]
 	if !ok {
-		return Stats{}, ErrNotFound
+		return domain.Stats{}, domain.ErrNotFound
 	}
-	return Stats{
+	return domain.Stats{
 		URL:       l.url,
 		CreatedAt: l.createdAt,
 		LastVisit: l.lastSeen,
@@ -87,7 +88,7 @@ func (s *Store) staleCrone() {
 	}
 }
 
-func (s *Store) croner(interval time.Duration) {
+func (s *Store) Croner(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for range ticker.C {

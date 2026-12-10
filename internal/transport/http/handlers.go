@@ -1,10 +1,12 @@
-package main
+package http
 
 import (
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
+	"shortener/internal/domain"
+	"shortener/internal/service"
 )
 
 type Url struct {
@@ -15,7 +17,7 @@ type ShortenResponse struct {
 	Short string `json:"short"`
 }
 
-func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
+func ShortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req Url
 		errDecode := json.NewDecoder(r.Body).Decode(&req)
@@ -25,7 +27,7 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 			return
 		}
 		short, err := svc.Shorten(req.URL)
-		if errors.Is(err, ErrInvalidURL) {
+		if errors.Is(err, service.ErrInvalidURL) {
 			slog.Warn("неправильная ссылка при передаче", "url", req.URL, "err", err)
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -41,12 +43,12 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 	}
 }
 
-func redirectHandler(svc *Service) http.HandlerFunc {
+func RedirectHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		long, err := svc.Resolve(code)
 		if err != nil {
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, domain.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return
@@ -60,12 +62,12 @@ func redirectHandler(svc *Service) http.HandlerFunc {
 
 }
 
-func statsHandler(svc *Service) http.HandlerFunc {
+func StatsHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		stats, err := svc.Stats(code)
 		if err != nil {
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, domain.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return

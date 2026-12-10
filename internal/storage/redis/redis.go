@@ -1,8 +1,9 @@
-package main
+package redis
 
 import (
 	"context"
 	"errors"
+	"shortener/internal/domain"
 	"strconv"
 	"time"
 
@@ -72,13 +73,13 @@ func (r *RedisStore) Get(code string) (string, error) {
 		return "", err
 	}
 	if !ok {
-		return "", ErrNotFound
+		return "", domain.ErrNotFound
 	}
 	// В redis отсутствие ключа или поля возвращается как ошибка redis.Nil, а не пустая строка.
 	url, err := r.rdb.HGet(ctx, linkKey(code), "url").Result()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
-			return "", ErrNotFound
+			return "", domain.ErrNotFound
 		}
 		return "", err
 	}
@@ -97,36 +98,36 @@ func (r *RedisStore) Get(code string) (string, error) {
 
 // GetStat возвращает статистику переходов по короткому коду.
 // Не обновляет счётчик просмотров, время визита и TTL ключа.
-func (r *RedisStore) GetStat(code string) (Stats, error) {
+func (r *RedisStore) GetStat(code string) (domain.Stats, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	// HGetAll для несуществующего ключа возвращает пустую не nil мапу,
 	// поэтому проверяем len(st).
 	st, err := r.rdb.HGetAll(ctx, linkKey(code)).Result()
 	if err != nil {
-		return Stats{}, err
+		return domain.Stats{}, err
 	}
 
 	if len(st) == 0 {
-		return Stats{}, ErrNotFound
+		return domain.Stats{}, domain.ErrNotFound
 	}
 
 	visits, err := strconv.Atoi(st["visits"])
 	if err != nil {
-		return Stats{}, err
+		return domain.Stats{}, err
 	}
 
 	createdAt, err := time.Parse(time.RFC3339, st["created_at"])
 	if err != nil {
-		return Stats{}, err
+		return domain.Stats{}, err
 	}
 
 	lastVisit, err := time.Parse(time.RFC3339, st["last_visit"])
 	if err != nil {
-		return Stats{}, err
+		return domain.Stats{}, err
 	}
 
-	stats := Stats{
+	stats := domain.Stats{
 		URL:       st["url"],
 		Visits:    visits,
 		CreatedAt: createdAt,

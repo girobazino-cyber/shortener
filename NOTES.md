@@ -72,3 +72,14 @@
 visits++: в Redis, в Postgres или в обоих?
 я считаю что в обоих
 
+# Архитектура shortener
+- cmd/shortener/ - точка входа программы через main.go. Здесь запускается сервер
+- internal/ - приватный код сервиса
+- internal/domain/ - общие модели (Stats) и ошибки (ErrNotFound), которые используются во всех слоях (ручки, сервис, БД), сам ничего из проекта не импортирует.
+- internal/transport/http/ - обработчики HTTP-запросов и middleware.
+- internal/service/ - бизнес-логика сокращения ссылок и генерации кодов.
+- internal/storage/ - папка, в которой лежат реализации хранилищ
+- internal/storage/redis/ - работа с Redis
+- internal/storage/postgres/ - хранилище в PostgreSQL и тесты к нему.
+- internal/storage/memory/ - in-memory хранилище 
+
