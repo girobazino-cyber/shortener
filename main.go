@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"shortener/internal/service"
 	"shortener/internal/storage/memory"
 	"shortener/internal/storage/postgres"
 	"shortener/internal/storage/redis"
@@ -47,7 +48,7 @@ func main() {
 
 	redisAddr := os.Getenv("REDIS_ADDR")
 	dbURL := os.Getenv("DATABASE_URL")
-	var storage LinkRepository
+	var storage service.LinkRepository
 
 	if dbURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -82,7 +83,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 
-	svc := NewService(storage, baseUrl)
+	svc := service.NewService(storage, baseUrl)
 	mux.HandleFunc("POST /shorten", shortenHandler(svc))
 	mux.HandleFunc("GET /{code}", redirectHandler(svc))
 	mux.HandleFunc("GET /stats/{code}", statsHandler(svc))

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"shortener/internal/domain"
+	"shortener/internal/service"
 )
 
 type Url struct {
@@ -16,7 +17,7 @@ type ShortenResponse struct {
 	Short string `json:"short"`
 }
 
-func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
+func shortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req Url
 		errDecode := json.NewDecoder(r.Body).Decode(&req)
@@ -26,7 +27,7 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 			return
 		}
 		short, err := svc.Shorten(req.URL)
-		if errors.Is(err, ErrInvalidURL) {
+		if errors.Is(err, service.ErrInvalidURL) {
 			slog.Warn("неправильная ссылка при передаче", "url", req.URL, "err", err)
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -42,7 +43,7 @@ func shortenHandler(svc *Service) http.HandlerFunc { //HandlerFunc- сокращ
 	}
 }
 
-func redirectHandler(svc *Service) http.HandlerFunc {
+func redirectHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		long, err := svc.Resolve(code)
@@ -61,7 +62,7 @@ func redirectHandler(svc *Service) http.HandlerFunc {
 
 }
 
-func statsHandler(svc *Service) http.HandlerFunc {
+func statsHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		stats, err := svc.Stats(code)
