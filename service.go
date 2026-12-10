@@ -3,8 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"shortener/internal/domain"
 	"strings"
-	"time"
 )
 
 type LinkRepository interface {
@@ -18,21 +18,12 @@ type LinkRepository interface {
 	// GetStat возвращает статистику ссылки по коду.
 	// Stats, nil - статистика успешно прочитана и передана; Stats{}, ErrNotFound - такого кода нет; Stats{}, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
-	GetStat(code string) (Stats, error)
+	GetStat(code string) (domain.Stats, error)
 }
-
-var ErrNotFound = errors.New("строк не нашлось")
 
 type Service struct {
 	storage        LinkRepository
 	serviceAddress string
-}
-
-type Stats struct {
-	URL       string    `json:"url"`
-	Visits    int       `json:"visits"`
-	CreatedAt time.Time `json:"createdAt"`
-	LastVisit time.Time `json:"lastVisit"`
 }
 
 func NewService(store LinkRepository, baseURL string) *Service {
@@ -63,7 +54,7 @@ func (s *Service) Shorten(long string) (string, error) {
 
 }
 
-func (s *Service) Stats(code string) (Stats, error) {
+func (s *Service) Stats(code string) (domain.Stats, error) {
 	return s.storage.GetStat(code)
 }
 

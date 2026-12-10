@@ -2,11 +2,11 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"shortener/internal/domain"
 	"testing"
 	"time"
-
-	"database/sql"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -119,7 +119,7 @@ func TestPostgresStore_GetNotFound(t *testing.T) {
 	store := newTestPostgres(t)
 	codeFalse := "nope"
 	gotUrl, err := store.Get(codeFalse)
-	if !errors.Is(err, ErrNotFound) {
+	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound, получили: %v", err)
 	}
 	if gotUrl != "" {
@@ -151,11 +151,11 @@ func TestPostgresStore_GetAndGetStatExpired(t *testing.T) {
 	}
 
 	_, err = store.Get(code)
-	if !errors.Is(err, ErrNotFound) {
+	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у Get, получили: %v", err)
 	}
 	_, err = store.GetStat(code)
-	if !errors.Is(err, ErrNotFound) {
+	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у GetStat, получили: %v", err)
 	}
 

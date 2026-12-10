@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"shortener/internal/domain"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -64,14 +65,14 @@ func (p *PostgresStore) Get(code string) (string, error) {
 	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(&url)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return "", ErrNotFound
+			return "", domain.ErrNotFound
 		}
 		return "", err
 	}
 	return url, nil
 }
 
-func (p *PostgresStore) GetStat(code string) (Stats, error) {
+func (p *PostgresStore) GetStat(code string) (domain.Stats, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	sqlCommand := `
@@ -79,7 +80,7 @@ func (p *PostgresStore) GetStat(code string) (Stats, error) {
 		FROM link
 		WHERE code = $1 AND last_seen >= $2
 `
-	var stat Stats
+	var stat domain.Stats
 	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(
 		&stat.URL,
 		&stat.Visits,
@@ -88,9 +89,9 @@ func (p *PostgresStore) GetStat(code string) (Stats, error) {
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Stats{}, ErrNotFound
+			return domain.Stats{}, domain.ErrNotFound
 		}
-		return Stats{}, err
+		return domain.Stats{}, err
 	}
 	return stat, nil
 }

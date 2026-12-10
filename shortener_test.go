@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"shortener/internal/domain"
 	"strings"
 	"testing"
 )
@@ -37,7 +38,7 @@ func (f *countLies) SaveNew(code, url string) (bool, error) {
 func (f *countLies) Get(code string) (string, error) {
 	url, ok := f.data[code]
 	if !ok {
-		return "", ErrNotFound
+		return "", domain.ErrNotFound
 	}
 	return url, nil
 }
@@ -56,17 +57,17 @@ func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 func (f *fakeStore) Get(code string) (string, error) {
 	url, ok := f.data[code]
 	if !ok {
-		return "", ErrNotFound
+		return "", domain.ErrNotFound
 	}
 	return url, nil
 }
 
-func (f *fakeStore) GetStat(code string) (Stats, error) {
-	return Stats{}, ErrNotFound
+func (f *fakeStore) GetStat(code string) (domain.Stats, error) {
+	return domain.Stats{}, domain.ErrNotFound
 }
 
-func (f *countLies) GetStat(code string) (Stats, error) {
-	return Stats{}, ErrNotFound
+func (f *countLies) GetStat(code string) (domain.Stats, error) {
+	return domain.Stats{}, domain.ErrNotFound
 }
 
 func TestShortenRetriesWhenBusy(t *testing.T) {

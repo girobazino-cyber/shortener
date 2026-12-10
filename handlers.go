@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"shortener/internal/domain"
 )
 
 type Url struct {
@@ -46,7 +47,7 @@ func redirectHandler(svc *Service) http.HandlerFunc {
 		code := r.PathValue("code")
 		long, err := svc.Resolve(code)
 		if err != nil {
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, domain.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return
@@ -65,7 +66,7 @@ func statsHandler(svc *Service) http.HandlerFunc {
 		code := r.PathValue("code")
 		stats, err := svc.Stats(code)
 		if err != nil {
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, domain.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return
