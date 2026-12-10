@@ -25,6 +25,15 @@ func envDuration(key string, def time.Duration) time.Duration {
 	return def
 }
 func main() {
+	level := slog.LevelInfo
+	if os.Getenv("LOG_LEVEL") == "debug" {
+		level = slog.LevelDebug
+	}
+
+	opts := &slog.HandlerOptions{Level: level}
+	logger := slog.New(slog.NewTextHandler(os.Stdout, opts))
+	slog.SetDefault(logger)
+
 	linkTTL := envDuration("LINK_TTL", 10*time.Minute)
 	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
 	addr := os.Getenv("ADDR")
@@ -68,14 +77,15 @@ func main() {
 	if baseUrl == "" {
 		baseUrl = "http://localhost:8080/"
 	}
+	mux := http.NewServeMux()
 
 	svc := NewService(storage, baseUrl)
-	http.HandleFunc("POST /shorten", shortenHandler(svc))
-	http.HandleFunc("GET /{code}", redirectHandler(svc))
-	http.HandleFunc("GET /stats/{code}", statsHandler(svc))
+	mux.HandleFunc("POST /shorten", shortenHandler(svc))
+	mux.HandleFunc("GET /{code}", redirectHandler(svc))
+	mux.HandleFunc("GET /stats/{code}", statsHandler(svc))
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 
-	err := http.ListenAndServe(addr, nil)
+	err := http.ListenAndServe(addr, withLogging(withRecover(mux)))
 	if err != nil {
 		slog.Error("сервер завершился с ошибкой", "err", err)
 		os.Exit(1)
