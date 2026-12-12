@@ -21,6 +21,12 @@ type LinkRepository interface {
 	GetStat(code string) (domain.Stats, error)
 }
 
+// LinkCache хранит пары code->url чтобы не ходить в базу.
+type LinkCache interface {
+	Get(code string) (string, bool)
+	Set(code, url string)
+}
+
 type Service struct {
 	storage        LinkRepository
 	serviceAddress string
