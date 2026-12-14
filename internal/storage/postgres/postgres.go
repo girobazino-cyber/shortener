@@ -118,3 +118,19 @@ func (p *PostgresStore) Croner(interval time.Duration) {
 		p.staleCrone()
 	}
 }
+
+func (p *PostgresStore) RecordVisit(code string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+	sqlCommand := ` UPDATE link
+					SET visits = visits + 1, last_seen = now()
+					WHERE code = $1 AND last_seen >= $2 `
+	res, err := p.pdb.Exec(ctx, sqlCommand, code, time.Now().Add(-p.ttl))
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}

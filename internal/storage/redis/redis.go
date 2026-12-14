@@ -136,3 +136,29 @@ func (r *RedisStore) GetStat(code string) (domain.Stats, error) {
 
 	return stats, nil
 }
+
+func (r *RedisStore) RecordVisit(code string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+
+	ok, err := r.rdb.Expire(ctx, linkKey(code), r.ttl).Result()
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrNotFound
+	}
+
+	err = r.rdb.HIncrBy(ctx, linkKey(code), "visits", 1).Err()
+	if err != nil {
+		return err
+	}
+	now := time.Now().Format(time.RFC3339)
+	err = r.rdb.HSet(ctx, linkKey(code), "last_visit", now).Err()
+	if err != nil {
+		return err
+	}
+
+	return nil
+
+}

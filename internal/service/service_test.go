@@ -61,6 +61,12 @@ func (f *fakeStore) Get(code string) (string, error) {
 	}
 	return url, nil
 }
+func (f *fakeStore) RecordVisit(code string) error {
+	return nil
+}
+func (f *countLies) RecordVisit(code string) error {
+	return nil
+}
 
 func (f *fakeStore) GetStat(code string) (domain.Stats, error) {
 	return domain.Stats{}, domain.ErrNotFound
@@ -70,11 +76,16 @@ func (f *countLies) GetStat(code string) (domain.Stats, error) {
 	return domain.Stats{}, domain.ErrNotFound
 }
 
+type noCache struct{}
+
+func (noCache) Get(code string) (string, bool) { return "", false }
+func (noCache) Set(code, url string)           {}
+
 func TestShortenRetriesWhenBusy(t *testing.T) {
 	busy := newCountLies(2)
 	url := "https://go.dev"
 	baseURL := "http://test/"
-	svc := NewService(busy, baseURL)
+	svc := NewService(busy, baseURL, noCache{})
 
 	short, err := svc.Shorten(url)
 	if err != nil {
@@ -99,7 +110,7 @@ func TestShortenGivesUpWhenAlwaysBusy(t *testing.T) {
 	busy := newCountLies(1000)
 	url := "https://go.dev"
 	baseURL := "http://test/"
-	svc := NewService(busy, baseURL)
+	svc := NewService(busy, baseURL, noCache{})
 
 	short, err := svc.Shorten(url)
 	if !errors.Is(err, ErrNoFreeCode) {
@@ -118,7 +129,7 @@ func TestShortenValidURL(t *testing.T) {
 	fake := newFakeStore()
 	url := "https://go.dev"
 	baseUrl := "http://test/"
-	svc := NewService(fake, baseUrl)
+	svc := NewService(fake, baseUrl, noCache{})
 	short, err := svc.Shorten(url)
 	if err != nil {
 		t.Fatalf("для нормальной ссылки ошибки быть не должно,получили. %v ", err)
@@ -134,7 +145,7 @@ func TestShortenValidURL(t *testing.T) {
 
 func TestShortenInvalidUrl(t *testing.T) {
 	fake := newFakeStore()
-	svc := NewService(fake, "http://test/")
+	svc := NewService(fake, "http://test/", noCache{})
 	short, err := svc.Shorten("кот")
 	if !errors.Is(err, ErrInvalidURL) {
 		t.Errorf("want %v, got %v", ErrInvalidURL, err)

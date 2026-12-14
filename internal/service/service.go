@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"shortener/internal/domain"
 	"strings"
 )
@@ -19,6 +20,9 @@ type LinkRepository interface {
 	// Stats, nil - статистика успешно прочитана и передана; Stats{}, ErrNotFound - такого кода нет; Stats{}, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
 	GetStat(code string) (domain.Stats, error)
+	// RecordVisit засчитывает переход по коду: visits +1 и время последнего визита.
+	// Возвращает domain.ErrNotFound, если ссылки нет или она истекла.
+	RecordVisit(code string) error
 }
 
 // LinkCache хранит пары code->url чтобы не ходить в базу.
@@ -29,11 +33,15 @@ type LinkCache interface {
 
 type Service struct {
 	storage        LinkRepository
+	cache          LinkCache
 	serviceAddress string
 }
 
-func NewService(store LinkRepository, baseURL string) *Service {
-	return &Service{storage: store, serviceAddress: baseURL}
+func NewService(store LinkRepository, baseURL string, cache LinkCache) *Service {
+	return &Service{
+		storage:        store,
+		serviceAddress: baseURL,
+		cache:          cache}
 }
 
 const maxAttempts = 10
@@ -65,5 +73,20 @@ func (s *Service) Stats(code string) (domain.Stats, error) {
 }
 
 func (s *Service) Resolve(code string) (string, error) {
-	return s.storage.Get(code)
+	url, ok := s.cache.Get(code)
+	if ok {
+		slog.Debug("кэш: попадание", "code", code)
+		err := s.storage.RecordVisit(code)
+		if err != nil {
+			return "", err
+		}
+		return url, nil
+	}
+	slog.Debug("кэш: промах", "code", code)
+	url, err := s.storage.Get(code)
+	if err != nil {
+		return "", err
+	}
+	s.cache.Set(code, url)
+	return url, nil
 }

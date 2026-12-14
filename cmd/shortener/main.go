@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"shortener/internal/cache/lru"
 	"shortener/internal/service"
 	"shortener/internal/storage/memory"
 	"shortener/internal/storage/postgres"
@@ -84,7 +85,9 @@ func main() {
 	}
 	mux := http.NewServeMux()
 
-	svc := service.NewService(storage, baseUrl)
+	cache := lru.New(1000)
+
+	svc := service.NewService(storage, baseUrl, cache)
 	mux.HandleFunc("POST /shorten", httptransport.ShortenHandler(svc))
 	mux.HandleFunc("GET /{code}", httptransport.RedirectHandler(svc))
 	mux.HandleFunc("GET /stats/{code}", httptransport.StatsHandler(svc))
