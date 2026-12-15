@@ -1,6 +1,10 @@
 package lru
 
-import "testing"
+import (
+	"fmt"
+	"sync"
+	"testing"
+)
 
 func TestGetMiss(t *testing.T) {
 	l := New(2)
@@ -85,4 +89,34 @@ func TestNewPanicsOnZeroCapacity(t *testing.T) {
 		}
 	}()
 	New(0)
+}
+
+func TestConcurrentAccess(t *testing.T) {
+	capacity := 10
+	goroutines := 25
+	c := New(capacity)
+
+	var wg sync.WaitGroup
+	for i := range goroutines {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			code := fmt.Sprintf("key - %d", id)
+			url := fmt.Sprintf("https://%d.com", id)
+			c.Set(code, url)
+			c.Get(code)
+			c.Set("shared", url)
+			c.Get("shared")
+			// Если проверять что в мапе есть shared, это может быть не всегда правдой,
+			// потому что другие ключи могут вытеснить его.
+			// Поэтому тест на проверку не пишем.
+		}(i)
+	}
+	wg.Wait()
+	if c.ll.Len() > capacity {
+		t.Fatalf("Длина списка %d превышает %d", c.ll.Len(), capacity)
+	}
+	if c.ll.Len() != len(c.items) {
+		t.Fatalf("Длина списка %d не совпадает с размером мапы %d ", c.ll.Len(), len(c.items))
+	}
 }
