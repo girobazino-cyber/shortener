@@ -8,9 +8,94 @@ import (
 )
 
 type fakeStore struct {
-	data       map[string]string
-	saveCalled bool
+	data             map[string]string
+	saveCalled       bool
+	getCalls         int
+	recordVisitCalls int
 }
+
+type fakeCache struct {
+	cache map[string]string
+}
+
+func newFakeCache() *fakeCache {
+	return &fakeCache{cache: map[string]string{}}
+}
+
+func (f *fakeCache) Get(code string) (string, bool) {
+	url, ok := f.cache[code]
+	return url, ok
+}
+
+func (f *fakeCache) Set(code, url string) {
+	f.cache[code] = url
+}
+
+func TestResolveCacheMiss(t *testing.T) {
+	store := newFakeStore()
+	store.data["abc"] = "https://go.dev"
+	cache := newFakeCache()
+	svc := NewService(store, "http://test/", cache)
+
+	got, err := svc.Resolve("abc")
+	if err != nil {
+		t.Fatalf("не ждали ошибку, получили: %v", err)
+	}
+	if got != "https://go.dev" {
+		t.Errorf("got %s, want https://go.dev", got)
+	}
+	if store.getCalls != 1 {
+		t.Errorf("Get хранилища вызван %d раз, ждали 1", store.getCalls)
+	}
+	if store.recordVisitCalls != 0 {
+		t.Errorf("RecordVisit вызван %d раз, ждали 0 ", store.recordVisitCalls)
+	}
+	if cache.cache["abc"] != "https://go.dev" {
+		t.Errorf("url должен лежать в кэше, got %s", cache.cache["abc"])
+	}
+}
+
+func TestResolveCacheHit(t *testing.T) {
+	store := newFakeStore()
+	store.data["abc"] = "https://go.dev"
+	cache := newFakeCache()
+	cache.Set("abc", "https://go.dev")
+	svc := NewService(store, "http://test/", cache)
+
+	got, err := svc.Resolve("abc")
+	if err != nil {
+		t.Fatalf("не ждали ошибку, получили: %v", err)
+	}
+	if got != "https://go.dev" {
+		t.Errorf("got %s, want https://go.dev", got)
+	}
+	if store.getCalls != 0 {
+		t.Errorf("Get хранилища вызван %d раз, ждали 0", store.getCalls)
+	}
+	if store.recordVisitCalls != 1 {
+		t.Errorf("RecordVisit вызван %d раз, ждали 1", store.recordVisitCalls)
+	}
+}
+
+func TestResolveCacheHitExpiredLink(t *testing.T) {
+	store := newFakeStore() // В базе пусто (уже удалена/истекла)
+	cache := newFakeCache()
+	cache.Set("abc", "https://go.dev") // А в кэше ещё осталась
+	svc := NewService(store, "http://test/", cache)
+
+	got, err := svc.Resolve("abc")
+	if !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("want %v, got %v", domain.ErrNotFound, err)
+	}
+	if got != "" {
+		t.Errorf("want empty url, got %s", got)
+	}
+}
+
+type noCache struct{}
+
+func (noCache) Get(code string) (string, bool) { return "", false }
+func (noCache) Set(code, url string)           {}
 
 type countLies struct {
 	data     map[string]string
@@ -55,13 +140,20 @@ func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 }
 
 func (f *fakeStore) Get(code string) (string, error) {
+	f.getCalls++
 	url, ok := f.data[code]
 	if !ok {
 		return "", domain.ErrNotFound
 	}
 	return url, nil
 }
+
 func (f *fakeStore) RecordVisit(code string) error {
+	f.recordVisitCalls++
+	_, ok := f.data[code]
+	if !ok {
+		return domain.ErrNotFound
+	}
 	return nil
 }
 func (f *countLies) RecordVisit(code string) error {
@@ -75,11 +167,6 @@ func (f *fakeStore) GetStat(code string) (domain.Stats, error) {
 func (f *countLies) GetStat(code string) (domain.Stats, error) {
 	return domain.Stats{}, domain.ErrNotFound
 }
-
-type noCache struct{}
-
-func (noCache) Get(code string) (string, bool) { return "", false }
-func (noCache) Set(code, url string)           {}
 
 func TestShortenRetriesWhenBusy(t *testing.T) {
 	busy := newCountLies(2)
