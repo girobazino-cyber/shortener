@@ -18,7 +18,7 @@ func NewStore(ttl time.Duration) *Store {
 	return &Store{links: make(map[string]domain.Link), linkTTL: ttl}
 }
 
-func (s *Store) GetUrl(code string) (string, error) {
+func (s *Store) GetURL(code string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -30,7 +30,7 @@ func (s *Store) GetUrl(code string) (string, error) {
 	l.Visits++
 	s.links[code] = l
 
-	return l.Url, nil
+	return l.URL, nil
 }
 
 func (s *Store) SaveNew(code, url string) (bool, error) {
@@ -42,7 +42,7 @@ func (s *Store) SaveNew(code, url string) (bool, error) {
 		return false, nil
 	}
 	l := domain.Link{
-		Url:       url,
+		URL:       url,
 		LastSeen:  now,
 		CreatedAt: now,
 	}
@@ -59,7 +59,7 @@ func (s *Store) GetLink(code string) (domain.Link, error) {
 		return domain.Link{}, storage.ErrNotFound
 	}
 	return domain.Link{
-		Url:       l.Url,
+		URL:       l.URL,
 		CreatedAt: l.CreatedAt,
 		LastSeen:  l.LastSeen,
 		Visits:    l.Visits,

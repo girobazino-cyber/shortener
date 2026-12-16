@@ -61,9 +61,9 @@ func (r *RedisStore) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-// GetUrl возвращает исходный URL по короткому коду.
+// GetURL возвращает исходный URL по короткому коду.
 // При успешном поиске увеличивает счётчик visits, обновляет last_visit и продлевает TTL.
-func (r *RedisStore) GetUrl(code string) (string, error) {
+func (r *RedisStore) GetURL(code string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 
@@ -129,7 +129,7 @@ func (r *RedisStore) GetLink(code string) (domain.Link, error) {
 	}
 
 	stats := domain.Link{
-		Url:       st["url"],
+		URL:       st["url"],
 		Visits:    visits,
 		CreatedAt: createdAt,
 		LastSeen:  lastVisit,

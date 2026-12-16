@@ -53,7 +53,7 @@ func (p *PostgresStore) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-func (p *PostgresStore) GetUrl(code string) (string, error) {
+func (p *PostgresStore) GetURL(code string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	sqlCommand := `
@@ -83,7 +83,7 @@ func (p *PostgresStore) GetLink(code string) (domain.Link, error) {
 `
 	var stat domain.Link
 	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(
-		&stat.Url,
+		&stat.URL,
 		&stat.Visits,
 		&stat.CreatedAt,
 		&stat.LastSeen,

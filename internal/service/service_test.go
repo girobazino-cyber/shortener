@@ -36,7 +36,7 @@ func (f *countLies) SaveNew(code, url string) (bool, error) {
 	f.data[code] = url
 	return true, nil
 }
-func (f *countLies) GetUrl(code string) (string, error) {
+func (f *countLies) GetURL(code string) (string, error) {
 	url, ok := f.data[code]
 	if !ok {
 		return "", storage.ErrNotFound
@@ -55,7 +55,7 @@ func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 
 }
 
-func (f *fakeStore) GetUrl(code string) (string, error) {
+func (f *fakeStore) GetURL(code string) (string, error) {
 	url, ok := f.data[code]
 	if !ok {
 		return "", storage.ErrNotFound

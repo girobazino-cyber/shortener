@@ -85,7 +85,7 @@ func StatsHandler(svc *service.Service) http.HandlerFunc {
 			return
 		}
 		res := statsResponse{
-			URL:       link.Url,
+			URL:       link.URL,
 			Visits:    link.Visits,
 			CreatedAt: link.CreatedAt,
 			LastSeen:  link.LastSeen,

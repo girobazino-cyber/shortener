@@ -5,7 +5,7 @@ import (
 )
 
 type Link struct {
-	Url       string
+	URL       string
 	Visits    int
 	CreatedAt time.Time
 	LastSeen  time.Time

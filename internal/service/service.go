@@ -8,15 +8,15 @@ import (
 )
 
 type LinkRepository interface {
-	// GetUrl возвращает длинную ссылку по коду и засчитывает переход.
+	// GetURL возвращает длинную ссылку по коду и засчитывает переход.
 	// url, nil - нашлось; "", ErrNotFound - такого кода нет; "", err - хранилище сломалось или недоступно.
-	GetUrl(code string) (string, error)
+	GetURL(code string) (string, error)
 	// SaveNew сохраняет длинную ссылку по указанному коду фиксируя время создания
 	// и начальное время последнего использования.
 	// true, nil - ссылка успешно сохранилась; false, nil - код занят, попробуй другой; false, err - хранилище сломалось или недоступно.
 	SaveNew(code, url string) (bool, error)
-	// GetLink возвращает статистику ссылки по коду.
-	// Stats, nil - статистика успешно прочитана и передана; Stats{}, ErrNotFound - такого кода нет; Stats{}, err - хранилище сломалось или недоступно.
+	// GetLink возвращает ссылку по коду.
+	// Link, nil - ссылка успешно прочитана и передана; Link{}, ErrNotFound - такого кода нет; Link{}, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
 	GetLink(code string) (domain.Link, error)
 }
@@ -59,5 +59,5 @@ func (s *Service) GetLink(code string) (domain.Link, error) {
 }
 
 func (s *Service) Resolve(code string) (string, error) {
-	return s.storage.GetUrl(code)
+	return s.storage.GetURL(code)
 }
