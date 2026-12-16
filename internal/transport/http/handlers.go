@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"shortener/internal/service"
 	"shortener/internal/storage"
+	"time"
 )
 
 type shortenRequest struct {
@@ -15,6 +16,13 @@ type shortenRequest struct {
 
 type shortenResponse struct {
 	Short string `json:"short"`
+}
+
+type statsResponse struct {
+	URL       string    `json:"url"`
+	Visits    int       `json:"visits"`
+	CreatedAt time.Time `json:"createdAt"`
+	LastSeen  time.Time `json:"lastVisit"`
 }
 
 func ShortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
@@ -65,7 +73,7 @@ func RedirectHandler(svc *service.Service) http.HandlerFunc {
 func StatsHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
-		stats, err := svc.GetStats(code)
+		link, err := svc.GetLink(code)
 		if err != nil {
 			if errors.Is(err, storage.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)
@@ -76,7 +84,13 @@ func StatsHandler(svc *service.Service) http.HandlerFunc {
 			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 			return
 		}
+		res := statsResponse{
+			URL:       link.Url,
+			Visits:    link.Visits,
+			CreatedAt: link.CreatedAt,
+			LastSeen:  link.LastSeen,
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		json.NewEncoder(w).Encode(stats)
+		json.NewEncoder(w).Encode(res)
 	}
 }

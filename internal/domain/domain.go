@@ -4,9 +4,9 @@ import (
 	"time"
 )
 
-type Stats struct {
-	URL       string    `json:"url"`
-	Visits    int       `json:"visits"`
-	CreatedAt time.Time `json:"createdAt"`
-	LastVisit time.Time `json:"lastVisit"`
+type Link struct {
+	Url       string
+	Visits    int
+	CreatedAt time.Time
+	LastSeen  time.Time
 }
