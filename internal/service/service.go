@@ -8,17 +8,17 @@ import (
 )
 
 type LinkRepository interface {
-	// Get возвращает длинную ссылку по коду и засчитывает переход.
+	// GetUrl возвращает длинную ссылку по коду и засчитывает переход.
 	// url, nil - нашлось; "", ErrNotFound - такого кода нет; "", err - хранилище сломалось или недоступно.
-	Get(code string) (string, error)
+	GetUrl(code string) (string, error)
 	// SaveNew сохраняет длинную ссылку по указанному коду фиксируя время создания
 	// и начальное время последнего использования.
 	// true, nil - ссылка успешно сохранилась; false, nil - код занят, попробуй другой; false, err - хранилище сломалось или недоступно.
 	SaveNew(code, url string) (bool, error)
-	// GetStats возвращает статистику ссылки по коду.
+	// GetLink возвращает статистику ссылки по коду.
 	// Stats, nil - статистика успешно прочитана и передана; Stats{}, ErrNotFound - такого кода нет; Stats{}, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
-	GetStats(code string) (domain.Stats, error)
+	GetLink(code string) (domain.Link, error)
 }
 
 type Service struct {
@@ -54,10 +54,10 @@ func (s *Service) Shorten(long string) (string, error) {
 
 }
 
-func (s *Service) GetStats(code string) (domain.Stats, error) {
-	return s.storage.GetStats(code)
+func (s *Service) GetLink(code string) (domain.Link, error) {
+	return s.storage.GetLink(code)
 }
 
 func (s *Service) Resolve(code string) (string, error) {
-	return s.storage.Get(code)
+	return s.storage.GetUrl(code)
 }

@@ -78,7 +78,7 @@ func TestPostgresSaveAndGet(t *testing.T) {
 		t.Fatalf("ожидали true при сохранении новой записи, получили false")
 	}
 	//затем проверить Get
-	gotURL, err := store.Get(code)
+	gotURL, err := store.GetUrl(code)
 	if err != nil {
 		t.Fatalf("ошибка при получении ссылки: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestPostgresStore_SaveNewDuplicate(t *testing.T) {
 	if saveSecond {
 		t.Fatalf("ожидали false при уже существующего кода, получили true")
 	}
-	gotUrl, err := store.Get(code)
+	gotUrl, err := store.GetUrl(code)
 	if err != nil {
 		t.Fatalf("ошибка при получении ссылки: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestPostgresStore_GetNotFound(t *testing.T) {
 	//проверить Get по несуществующему коду
 	store := newTestPostgres(t)
 	codeFalse := "nope"
-	gotUrl, err := store.Get(codeFalse)
+	gotUrl, err := store.GetUrl(codeFalse)
 	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound, получили: %v", err)
 	}
@@ -150,11 +150,11 @@ func TestPostgresStore_GetAndGetStatExpired(t *testing.T) {
 		t.Fatalf("не удалось обновить last_seen: %v", err)
 	}
 
-	_, err = store.Get(code)
+	_, err = store.GetUrl(code)
 	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у Get, получили: %v", err)
 	}
-	_, err = store.GetStats(code)
+	_, err = store.GetLink(code)
 	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у GetStat, получили: %v", err)
 	}

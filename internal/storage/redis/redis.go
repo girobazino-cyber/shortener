@@ -14,8 +14,8 @@ import (
 // RedisStore реализует хранилище ссылок на базе бд Redis.
 // Каждая ссылка - хеш link:code с полями url, visits, created_at, last_visit.
 type RedisStore struct {
-	rdb *redis.Client // клиент для подключения к Redis.
-	ttl time.Duration // время жизни ссылки с момента последнего перехода
+	rdb *redis.Client // Клиент для подключения к Redis.
+	ttl time.Duration // Время жизни ссылки с момента последнего перехода
 	// (по истечении Redis удаляет запись автоматически).
 }
 
@@ -61,9 +61,9 @@ func (r *RedisStore) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-// Get возвращает исходный URL по короткому коду.
+// GetUrl возвращает исходный URL по короткому коду.
 // При успешном поиске увеличивает счётчик visits, обновляет last_visit и продлевает TTL.
-func (r *RedisStore) Get(code string) (string, error) {
+func (r *RedisStore) GetUrl(code string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 
@@ -97,42 +97,42 @@ func (r *RedisStore) Get(code string) (string, error) {
 	return url, nil
 }
 
-// GetStats возвращает статистику переходов по короткому коду.
+// GetLink возвращает статистику переходов по короткому коду.
 // Не обновляет счётчик просмотров, время визита и TTL ключа.
-func (r *RedisStore) GetStats(code string) (domain.Stats, error) {
+func (r *RedisStore) GetLink(code string) (domain.Link, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	// HGetAll для несуществующего ключа возвращает пустую не nil мапу,
 	// поэтому проверяем len(st).
 	st, err := r.rdb.HGetAll(ctx, linkKey(code)).Result()
 	if err != nil {
-		return domain.Stats{}, err
+		return domain.Link{}, err
 	}
 
 	if len(st) == 0 {
-		return domain.Stats{}, storage.ErrNotFound
+		return domain.Link{}, storage.ErrNotFound
 	}
 
 	visits, err := strconv.Atoi(st["visits"])
 	if err != nil {
-		return domain.Stats{}, err
+		return domain.Link{}, err
 	}
 
 	createdAt, err := time.Parse(time.RFC3339, st["created_at"])
 	if err != nil {
-		return domain.Stats{}, err
+		return domain.Link{}, err
 	}
 
 	lastVisit, err := time.Parse(time.RFC3339, st["last_visit"])
 	if err != nil {
-		return domain.Stats{}, err
+		return domain.Link{}, err
 	}
 
-	stats := domain.Stats{
-		URL:       st["url"],
+	stats := domain.Link{
+		Url:       st["url"],
 		Visits:    visits,
 		CreatedAt: createdAt,
-		LastVisit: lastVisit,
+		LastSeen:  lastVisit,
 	}
 
 	return stats, nil

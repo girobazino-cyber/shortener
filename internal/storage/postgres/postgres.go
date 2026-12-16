@@ -53,7 +53,7 @@ func (p *PostgresStore) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-func (p *PostgresStore) Get(code string) (string, error) {
+func (p *PostgresStore) GetUrl(code string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	sqlCommand := `
@@ -73,7 +73,7 @@ func (p *PostgresStore) Get(code string) (string, error) {
 	return url, nil
 }
 
-func (p *PostgresStore) GetStats(code string) (domain.Stats, error) {
+func (p *PostgresStore) GetLink(code string) (domain.Link, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	sqlCommand := `
@@ -81,18 +81,18 @@ func (p *PostgresStore) GetStats(code string) (domain.Stats, error) {
 		FROM link
 		WHERE code = $1 AND last_seen >= $2
 `
-	var stat domain.Stats
+	var stat domain.Link
 	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(
-		&stat.URL,
+		&stat.Url,
 		&stat.Visits,
 		&stat.CreatedAt,
-		&stat.LastVisit,
+		&stat.LastSeen,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Stats{}, storage.ErrNotFound
+			return domain.Link{}, storage.ErrNotFound
 		}
-		return domain.Stats{}, err
+		return domain.Link{}, err
 	}
 	return stat, nil
 }

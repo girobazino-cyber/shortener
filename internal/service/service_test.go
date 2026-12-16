@@ -36,7 +36,7 @@ func (f *countLies) SaveNew(code, url string) (bool, error) {
 	f.data[code] = url
 	return true, nil
 }
-func (f *countLies) Get(code string) (string, error) {
+func (f *countLies) GetUrl(code string) (string, error) {
 	url, ok := f.data[code]
 	if !ok {
 		return "", storage.ErrNotFound
@@ -55,7 +55,7 @@ func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 
 }
 
-func (f *fakeStore) Get(code string) (string, error) {
+func (f *fakeStore) GetUrl(code string) (string, error) {
 	url, ok := f.data[code]
 	if !ok {
 		return "", storage.ErrNotFound
@@ -63,12 +63,12 @@ func (f *fakeStore) Get(code string) (string, error) {
 	return url, nil
 }
 
-func (f *fakeStore) GetStats(code string) (domain.Stats, error) {
-	return domain.Stats{}, storage.ErrNotFound
+func (f *fakeStore) GetLink(code string) (domain.Link, error) {
+	return domain.Link{}, storage.ErrNotFound
 }
 
-func (f *countLies) GetStats(code string) (domain.Stats, error) {
-	return domain.Stats{}, storage.ErrNotFound
+func (f *countLies) GetLink(code string) (domain.Link, error) {
+	return domain.Link{}, storage.ErrNotFound
 }
 
 func TestShortenRetriesWhenBusy(t *testing.T) {
