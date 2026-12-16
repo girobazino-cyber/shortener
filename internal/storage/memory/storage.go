@@ -57,7 +57,7 @@ func (s *Store) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-func (s *Store) GetStat(code string) (domain.Stats, error) {
+func (s *Store) GetStats(code string) (domain.Stats, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	l, ok := s.links[code]

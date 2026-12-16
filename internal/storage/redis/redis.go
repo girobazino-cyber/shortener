@@ -98,7 +98,7 @@ func (r *RedisStore) Get(code string) (string, error) {
 
 // GetStat возвращает статистику переходов по короткому коду.
 // Не обновляет счётчик просмотров, время визита и TTL ключа.
-func (r *RedisStore) GetStat(code string) (domain.Stats, error) {
+func (r *RedisStore) GetStats(code string) (domain.Stats, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	// HGetAll для несуществующего ключа возвращает пустую не nil мапу,

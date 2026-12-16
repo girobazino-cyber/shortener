@@ -62,11 +62,11 @@ func (f *fakeStore) Get(code string) (string, error) {
 	return url, nil
 }
 
-func (f *fakeStore) GetStat(code string) (domain.Stats, error) {
+func (f *fakeStore) GetStats(code string) (domain.Stats, error) {
 	return domain.Stats{}, domain.ErrNotFound
 }
 
-func (f *countLies) GetStat(code string) (domain.Stats, error) {
+func (f *countLies) GetStats(code string) (domain.Stats, error) {
 	return domain.Stats{}, domain.ErrNotFound
 }
 

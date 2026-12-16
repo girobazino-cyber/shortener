@@ -9,17 +9,17 @@ import (
 	"shortener/internal/service"
 )
 
-type Url struct {
+type shortenRequest struct {
 	URL string `json:"url"`
 }
 
-type ShortenResponse struct {
+type shortenResponse struct {
 	Short string `json:"short"`
 }
 
 func ShortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req Url
+		var req shortenRequest
 		errDecode := json.NewDecoder(r.Body).Decode(&req)
 		if errDecode != nil {
 			slog.Warn("кривой json при передаче", "err", errDecode)
@@ -39,7 +39,7 @@ func ShortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- со
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		slog.Info("ссылка успешно создалась", "url", req.URL, "short", short)
-		json.NewEncoder(w).Encode(ShortenResponse{Short: short})
+		json.NewEncoder(w).Encode(shortenResponse{Short: short})
 	}
 }
 
@@ -65,7 +65,7 @@ func RedirectHandler(svc *service.Service) http.HandlerFunc {
 func StatsHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
-		stats, err := svc.Stats(code)
+		stats, err := svc.GetStats(code)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)

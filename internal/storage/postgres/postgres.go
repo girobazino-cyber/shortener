@@ -72,7 +72,7 @@ func (p *PostgresStore) Get(code string) (string, error) {
 	return url, nil
 }
 
-func (p *PostgresStore) GetStat(code string) (domain.Stats, error) {
+func (p *PostgresStore) GetStats(code string) (domain.Stats, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	sqlCommand := `

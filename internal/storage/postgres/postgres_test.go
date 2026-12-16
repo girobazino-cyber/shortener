@@ -154,7 +154,7 @@ func TestPostgresStore_GetAndGetStatExpired(t *testing.T) {
 	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у Get, получили: %v", err)
 	}
-	_, err = store.GetStat(code)
+	_, err = store.GetStats(code)
 	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у GetStat, получили: %v", err)
 	}

@@ -15,10 +15,10 @@ type LinkRepository interface {
 	// и начальное время последнего использования.
 	// true, nil - ссылка успешно сохранилась; false, nil - код занят, попробуй другой; false, err - хранилище сломалось или недоступно.
 	SaveNew(code, url string) (bool, error)
-	// GetStat возвращает статистику ссылки по коду.
+	// GetStats возвращает статистику ссылки по коду.
 	// Stats, nil - статистика успешно прочитана и передана; Stats{}, ErrNotFound - такого кода нет; Stats{}, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
-	GetStat(code string) (domain.Stats, error)
+	GetStats(code string) (domain.Stats, error)
 }
 
 type Service struct {
@@ -54,8 +54,8 @@ func (s *Service) Shorten(long string) (string, error) {
 
 }
 
-func (s *Service) Stats(code string) (domain.Stats, error) {
-	return s.storage.GetStat(code)
+func (s *Service) GetStats(code string) (domain.Stats, error) {
+	return s.storage.GetStats(code)
 }
 
 func (s *Service) Resolve(code string) (string, error) {
