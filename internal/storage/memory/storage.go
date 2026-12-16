@@ -3,6 +3,7 @@ package memory
 import (
 	"log/slog"
 	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"sync"
 	"time"
 )
@@ -30,7 +31,7 @@ func (s *Store) Get(code string) (string, error) {
 
 	l, ok := s.links[code]
 	if !ok {
-		return "", domain.ErrNotFound
+		return "", storage.ErrNotFound
 	}
 	l.lastSeen = time.Now()
 	l.visits++
@@ -62,7 +63,7 @@ func (s *Store) GetStats(code string) (domain.Stats, error) {
 	defer s.mu.RUnlock()
 	l, ok := s.links[code]
 	if !ok {
-		return domain.Stats{}, domain.ErrNotFound
+		return domain.Stats{}, storage.ErrNotFound
 	}
 	return domain.Stats{
 		URL:       l.url,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"strconv"
 	"time"
 
@@ -73,13 +74,13 @@ func (r *RedisStore) Get(code string) (string, error) {
 		return "", err
 	}
 	if !ok {
-		return "", domain.ErrNotFound
+		return "", storage.ErrNotFound
 	}
 	// В redis отсутствие ключа или поля возвращается как ошибка redis.Nil, а не пустая строка.
 	url, err := r.rdb.HGet(ctx, linkKey(code), "url").Result()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
-			return "", domain.ErrNotFound
+			return "", storage.ErrNotFound
 		}
 		return "", err
 	}
@@ -96,7 +97,7 @@ func (r *RedisStore) Get(code string) (string, error) {
 	return url, nil
 }
 
-// GetStat возвращает статистику переходов по короткому коду.
+// GetStats возвращает статистику переходов по короткому коду.
 // Не обновляет счётчик просмотров, время визита и TTL ключа.
 func (r *RedisStore) GetStats(code string) (domain.Stats, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
@@ -109,7 +110,7 @@ func (r *RedisStore) GetStats(code string) (domain.Stats, error) {
 	}
 
 	if len(st) == 0 {
-		return domain.Stats{}, domain.ErrNotFound
+		return domain.Stats{}, storage.ErrNotFound
 	}
 
 	visits, err := strconv.Atoi(st["visits"])

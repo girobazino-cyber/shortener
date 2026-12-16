@@ -5,8 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"shortener/internal/domain"
 	"shortener/internal/service"
+	"shortener/internal/storage"
 )
 
 type shortenRequest struct {
@@ -48,7 +48,7 @@ func RedirectHandler(svc *service.Service) http.HandlerFunc {
 		code := r.PathValue("code")
 		long, err := svc.Resolve(code)
 		if err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
+			if errors.Is(err, storage.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return
@@ -67,7 +67,7 @@ func StatsHandler(svc *service.Service) http.HandlerFunc {
 		code := r.PathValue("code")
 		stats, err := svc.GetStats(code)
 		if err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
+			if errors.Is(err, storage.ErrNotFound) {
 				slog.Info("такого нету", "err", err, "code", code)
 				http.Error(w, "такого нету", http.StatusNotFound)
 				return

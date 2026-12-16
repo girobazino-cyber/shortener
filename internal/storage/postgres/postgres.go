@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -65,7 +66,7 @@ func (p *PostgresStore) Get(code string) (string, error) {
 	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(&url)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return "", domain.ErrNotFound
+			return "", storage.ErrNotFound
 		}
 		return "", err
 	}
@@ -89,7 +90,7 @@ func (p *PostgresStore) GetStats(code string) (domain.Stats, error) {
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Stats{}, domain.ErrNotFound
+			return domain.Stats{}, storage.ErrNotFound
 		}
 		return domain.Stats{}, err
 	}
