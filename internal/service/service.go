@@ -1,42 +1,32 @@
-package main
+package service
 
 import (
 	"errors"
 	"fmt"
+	"shortener/internal/domain"
 	"strings"
-	"time"
 )
 
 type LinkRepository interface {
-	// Get возвращает длинную ссылку по коду и засчитывает переход.
+	// GetURL возвращает длинную ссылку по коду и засчитывает переход.
 	// url, nil - нашлось; "", ErrNotFound - такого кода нет; "", err - хранилище сломалось или недоступно.
-	Get(code string) (string, error)
+	GetURL(code string) (string, error)
 	// SaveNew сохраняет длинную ссылку по указанному коду фиксируя время создания
 	// и начальное время последнего использования.
 	// true, nil - ссылка успешно сохранилась; false, nil - код занят, попробуй другой; false, err - хранилище сломалось или недоступно.
 	SaveNew(code, url string) (bool, error)
-	// GetStat возвращает статистику ссылки по коду.
-	// Stats, nil - статистика успешно прочитана и передана; Stats{}, ErrNotFound - такого кода нет; Stats{}, err - хранилище сломалось или недоступно.
+	// GetLink возвращает ссылку по коду.
+	// Link, nil - ссылка успешно прочитана и передана; Link{}, ErrNotFound - такого кода нет; Link{}, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
-	GetStat(code string) (Stats, error)
+	GetLink(code string) (domain.Link, error)
 }
-
-var ErrNotFound = errors.New("строк не нашлось")
 
 type Service struct {
-	storage        LinkRepository
-	serviceAddress string
+	storage LinkRepository
 }
 
-type Stats struct {
-	URL       string    `json:"url"`
-	Visits    int       `json:"visits"`
-	CreatedAt time.Time `json:"createdAt"`
-	LastVisit time.Time `json:"lastVisit"`
-}
-
-func NewService(store LinkRepository, baseURL string) *Service {
-	return &Service{storage: store, serviceAddress: baseURL}
+func NewService(store LinkRepository) *Service {
+	return &Service{storage: store}
 }
 
 const maxAttempts = 10
@@ -55,18 +45,16 @@ func (s *Service) Shorten(long string) (string, error) {
 			return "", fmt.Errorf("сохранение ссылки: %w", err)
 		}
 		if ok {
-			short := s.serviceAddress + code
-			return short, nil
+			return code, nil
 		}
 	}
 	return "", ErrNoFreeCode
-
 }
 
-func (s *Service) Stats(code string) (Stats, error) {
-	return s.storage.GetStat(code)
+func (s *Service) GetLink(code string) (domain.Link, error) {
+	return s.storage.GetLink(code)
 }
 
 func (s *Service) Resolve(code string) (string, error) {
-	return s.storage.Get(code)
+	return s.storage.GetURL(code)
 }
