@@ -5,11 +5,17 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"shortener/internal/domain"
 	"shortener/internal/service"
 	"shortener/internal/storage"
 	"time"
 )
 
+type LinkService interface {
+	Shorten(long string) (string, error)
+	GetLink(code string) (domain.Link, error)
+	Resolve(code string) (string, error)
+}
 type shortenRequest struct {
 	URL string `json:"url"`
 }
@@ -25,7 +31,7 @@ type statsResponse struct {
 	LastSeen  time.Time `json:"lastVisit"`
 }
 
-func ShortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
+func ShortenHandler(svc LinkService) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req shortenRequest
 		errDecode := json.NewDecoder(r.Body).Decode(&req)
@@ -51,7 +57,7 @@ func ShortenHandler(svc *service.Service) http.HandlerFunc { //HandlerFunc- со
 	}
 }
 
-func RedirectHandler(svc *service.Service) http.HandlerFunc {
+func RedirectHandler(svc LinkService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		long, err := svc.Resolve(code)
@@ -70,7 +76,7 @@ func RedirectHandler(svc *service.Service) http.HandlerFunc {
 
 }
 
-func StatsHandler(svc *service.Service) http.HandlerFunc {
+func StatsHandler(svc LinkService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := r.PathValue("code")
 		link, err := svc.GetLink(code)
