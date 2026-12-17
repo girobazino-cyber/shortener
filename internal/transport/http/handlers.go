@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"shortener/internal/domain"
 	"shortener/internal/service"
 	"shortener/internal/storage"
@@ -31,7 +32,7 @@ type statsResponse struct {
 	LastSeen  time.Time `json:"lastVisit"`
 }
 
-func ShortenHandler(svc LinkService) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
+func ShortenHandler(svc LinkService, baseURL string) http.HandlerFunc { //HandlerFunc- сокращение (w http.ResponseWriter, r *http.Request)
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req shortenRequest
 		errDecode := json.NewDecoder(r.Body).Decode(&req)
@@ -40,7 +41,7 @@ func ShortenHandler(svc LinkService) http.HandlerFunc { //HandlerFunc- сокр�
 			http.Error(w, "Кривой Json", http.StatusBadRequest)
 			return
 		}
-		short, err := svc.Shorten(req.URL)
+		code, err := svc.Shorten(req.URL)
 		if errors.Is(err, service.ErrInvalidURL) {
 			slog.Warn("неправильная ссылка при передаче", "url", req.URL, "err", err)
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -51,9 +52,16 @@ func ShortenHandler(svc LinkService) http.HandlerFunc { //HandlerFunc- сокр�
 			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 			return
 		}
+
+		shortURL, err := url.JoinPath(baseURL, code)
+		if err != nil {
+			slog.Error("не удалось собрать ссылку", "BASE_URL", baseURL, "url", req.URL, "err", err)
+			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		slog.Info("ссылка успешно создалась", "url", req.URL, "short", short)
-		json.NewEncoder(w).Encode(shortenResponse{Short: short})
+		slog.Info("ссылка успешно создалась", "url", req.URL, "short", shortURL)
+		json.NewEncoder(w).Encode(shortenResponse{Short: shortURL})
 	}
 }
 

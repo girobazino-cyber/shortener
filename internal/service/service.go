@@ -22,12 +22,11 @@ type LinkRepository interface {
 }
 
 type Service struct {
-	storage        LinkRepository
-	serviceAddress string
+	storage LinkRepository
 }
 
-func NewService(store LinkRepository, baseURL string) *Service {
-	return &Service{storage: store, serviceAddress: baseURL}
+func NewService(store LinkRepository) *Service {
+	return &Service{storage: store}
 }
 
 const maxAttempts = 10
@@ -46,12 +45,10 @@ func (s *Service) Shorten(long string) (string, error) {
 			return "", fmt.Errorf("сохранение ссылки: %w", err)
 		}
 		if ok {
-			short := s.serviceAddress + code
-			return short, nil
+			return code, nil
 		}
 	}
 	return "", ErrNoFreeCode
-
 }
 
 func (s *Service) GetLink(code string) (domain.Link, error) {

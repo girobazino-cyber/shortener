@@ -4,7 +4,6 @@ import (
 	"errors"
 	"shortener/internal/domain"
 	"shortener/internal/storage"
-	"strings"
 	"testing"
 )
 
@@ -74,10 +73,9 @@ func (f *countLies) GetLink(code string) (domain.Link, error) {
 func TestShortenRetriesWhenBusy(t *testing.T) {
 	busy := newCountLies(2)
 	url := "https://go.dev"
-	baseURL := "http://test/"
-	svc := NewService(busy, baseURL)
+	svc := NewService(busy)
 
-	short, err := svc.Shorten(url)
+	code, err := svc.Shorten(url)
 	if err != nil {
 		t.Fatalf("после двух ЗАНЯТО сервис должен был найти свободный код, получили ошибку: %v", err)
 	}
@@ -86,11 +84,10 @@ func TestShortenRetriesWhenBusy(t *testing.T) {
 		t.Errorf("SaveNew вызван %d раз, ждали 3 (2 отказа + 1 успех)", busy.calls)
 	}
 
-	if !strings.HasPrefix(short, baseURL) {
-		t.Errorf("got %s, want prefix %s", short, baseURL)
+	if code == "" {
+		t.Fatal("ждали непустой код, получили пустую строку")
 	}
 
-	code := strings.TrimPrefix(short, baseURL)
 	if got := busy.data[code]; got != url {
 		t.Errorf("по коду %s сохранено %s, ждали %s", code, got, url)
 	}
@@ -99,15 +96,14 @@ func TestShortenRetriesWhenBusy(t *testing.T) {
 func TestShortenGivesUpWhenAlwaysBusy(t *testing.T) {
 	busy := newCountLies(1000)
 	url := "https://go.dev"
-	baseURL := "http://test/"
-	svc := NewService(busy, baseURL)
+	svc := NewService(busy)
 
-	short, err := svc.Shorten(url)
+	code, err := svc.Shorten(url)
 	if !errors.Is(err, ErrNoFreeCode) {
 		t.Errorf("want %v, got %v", ErrNoFreeCode, err)
 	}
-	if short != "" {
-		t.Errorf("want empty, got %s", short)
+	if code != "" {
+		t.Errorf("want empty, got %s", code)
 	}
 	if busy.calls != maxAttempts {
 		t.Errorf("want %d, got %d", maxAttempts, busy.calls)
@@ -118,16 +114,15 @@ func TestShortenGivesUpWhenAlwaysBusy(t *testing.T) {
 func TestShortenValidURL(t *testing.T) {
 	fake := newFakeStore()
 	url := "https://go.dev"
-	baseUrl := "http://test/"
-	svc := NewService(fake, baseUrl)
-	short, err := svc.Shorten(url)
+
+	svc := NewService(fake)
+	code, err := svc.Shorten(url)
 	if err != nil {
 		t.Fatalf("для нормальной ссылки ошибки быть не должно,получили. %v ", err)
 	}
-	if !strings.HasPrefix(short, baseUrl) {
-		t.Errorf("got %q, want prefix %q", short, baseUrl)
+	if code == ""{
+		t.Fatal("ждали непустой код, получили пустую строку")
 	}
-	code := strings.TrimPrefix(short, baseUrl)
 	if got := fake.data[code]; got != url {
 		t.Errorf("got %q, want %q", got, url)
 	}
@@ -135,13 +130,13 @@ func TestShortenValidURL(t *testing.T) {
 
 func TestShortenInvalidUrl(t *testing.T) {
 	fake := newFakeStore()
-	svc := NewService(fake, "http://test/")
-	short, err := svc.Shorten("кот")
+	svc := NewService(fake)
+	code, err := svc.Shorten("кот")
 	if !errors.Is(err, ErrInvalidURL) {
 		t.Errorf("want %v, got %v", ErrInvalidURL, err)
 	}
-	if short != "" {
-		t.Errorf("want empty, got %q", short)
+	if code != "" {
+		t.Errorf("want empty, got %q", code)
 	}
 	if fake.saveCalled {
 		t.Errorf("надеялись что SaveNew не будет вызван для неправильного URL")
