@@ -83,11 +83,11 @@ func main() {
 
 	if dbURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
 		if redisAddr != "" {
 			slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
 		}
 		postgresStorage, err := postgres.NewPostgresStore(ctx, dbURL, linkTTL)
+		cancel()
 		if err != nil {
 			slog.Error("не удалось подключиться к postgres", "err", err)
 			os.Exit(1)
