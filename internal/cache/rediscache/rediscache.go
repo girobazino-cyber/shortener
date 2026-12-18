@@ -23,7 +23,7 @@ func New(rdb *redis.Client, ttl time.Duration) *Cache {
 }
 
 func (r *Cache) Set(code, url string) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 
 	err := r.rdb.Set(ctx, key(code), url, r.ttl).Err()
@@ -33,7 +33,7 @@ func (r *Cache) Set(code, url string) {
 }
 
 func (r *Cache) Get(code string) (string, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 
 	url, err := r.rdb.Get(ctx, key(code)).Result()
