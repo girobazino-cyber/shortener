@@ -1,0 +1,224 @@
+package redis
+
+import (
+	"context"
+	"errors"
+	"shortener/internal/storage"
+	"testing"
+	"time"
+
+	"github.com/testcontainers/testcontainers-go"
+	redistest "github.com/testcontainers/testcontainers-go/modules/redis"
+)
+
+func newTestStore(t *testing.T, ttl time.Duration) *RedisStore {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
+	defer cancel()
+	ctr, err := redistest.Run(ctx, "redis:7")
+	testcontainers.CleanupContainer(t, ctr)
+	if err != nil {
+		t.Fatalf("не удалось запустить контейнер к redis: %v", err)
+	}
+	endpoint, err := ctr.Endpoint(ctx, "")
+	if err != nil {
+		t.Fatalf("не удалось получить endpoint: %v", err)
+	}
+	store := NewRedisStore(endpoint, ttl)
+	t.Cleanup(func() {
+		store.rdb.Close()
+	})
+	return store
+}
+
+func TestSaveAndGet(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+
+	code := "test1"
+	url := "https://go.dev"
+	save, err := store.SaveNew(code, url)
+	if err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+	if !save {
+		t.Fatalf("ожидали true при сохранении новой записи, получили false")
+	}
+	gotURL, err := store.GetURL(code)
+	if err != nil {
+		t.Fatalf("ошибка при получении ссылки: %v", err)
+	}
+	if gotURL != url {
+		t.Fatalf("ожидали URL %s, получили %s", url, gotURL)
+	}
+}
+
+func TestSaveNewDuplicate(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+	code := "a"
+	urlFirst := "https://go.dev"
+	urlSecond := "https://www.youtube.com"
+	saveFirst, err := store.SaveNew(code, urlFirst)
+	if err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+	if !saveFirst {
+		t.Fatalf("ожидали true при сохранении новой записи, получили false")
+	}
+	saveSecond, err := store.SaveNew(code, urlSecond)
+	if err != nil {
+		t.Fatalf("ожидали отсутствие ошибки при дубликате, получили: %v", err)
+	}
+	if saveSecond {
+		t.Fatalf("ожидали false при уже существующего кода, получили true")
+	}
+	gotURL, err := store.GetURL(code)
+	if err != nil {
+		t.Fatalf("ошибка при получении ссылки: %v", err)
+	}
+	if gotURL != urlFirst {
+		t.Fatalf("Ожидали что первая ссылка будет %s, получили %s", urlFirst, gotURL)
+	}
+}
+
+func TestSaveNewSetsTTL(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+
+	code := "test1"
+	url := "https://go.dev"
+
+	_, err := store.SaveNew(code, url)
+	if err != nil {
+		t.Fatalf("не удалось сохранить код: %v", err)
+	}
+
+	remaining, err := store.rdb.TTL(context.Background(), linkKey(code)).Result()
+	if err != nil {
+		t.Fatalf("не удалось получить TTL: %v", err)
+	}
+	if remaining <= 0 {
+		t.Fatalf("ожидали положительный ttl, получили %v", remaining)
+	}
+	if remaining > ttl {
+		t.Fatalf("ожидали что remaining будет не больше %v, получили %v", ttl, remaining)
+	}
+}
+
+func TestClosedClient(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+
+	_, err := store.SaveNew("abc", "https://go.dev")
+	if err != nil {
+		t.Fatalf("не удалось сохранить код: %v", err)
+	}
+
+	if err := store.rdb.Close(); err != nil {
+		t.Fatalf("не удалось закрыть клиент redis: %v", err)
+	}
+
+	got, err := store.GetURL("abc")
+	if err == nil {
+		t.Fatalf("при закрытом клиенте ожидали ошибку, получили %q, %v", got, err)
+	}
+}
+
+func TestNotFound(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+
+	_, err := store.GetURL("missing")
+	if !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("GetURL: ожидали ErrNotFound, получили %v", err)
+	}
+	_, err = store.GetLink("missing")
+	if !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("GetLink: ожидали ErrNotFound, получили %v", err)
+	}
+}
+
+func TestGetURLIncrementsVisits(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+	code := "a"
+	url := "https://go.dev"
+
+	if _, err := store.SaveNew(code, url); err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+	// первый
+	if _, err := store.GetURL(code); err != nil {
+		t.Fatalf("ошибка при GetURL: %v", err)
+	}
+	// второй
+	if _, err := store.GetURL(code); err != nil {
+		t.Fatalf("ошибка при GetURL: %v", err)
+	}
+
+	got, err := store.GetLink(code)
+	if err != nil {
+		t.Fatalf("ошибка при GetLink: %v", err)
+	}
+	if got.Visits != 2 {
+		t.Fatalf("ожидали Visits == 2, получили %d", got.Visits)
+	}
+}
+
+func TestGetLinkDoesNotChangeVisits(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+	code := "a"
+	url := "https://go.dev"
+
+	if _, err := store.SaveNew(code, url); err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+
+	got, err := store.GetLink(code)
+	if err != nil {
+		t.Fatalf("ошибка при GetLink: %v", err)
+	}
+
+	got, err = store.GetLink(code)
+	if err != nil {
+		t.Fatalf("ошибка при GetLink: %v", err)
+	}
+	if got.Visits != 0 {
+		t.Fatalf("после GetLink ожидали Visits = 0, получили %d", got.Visits)
+	}
+}
+
+func TestGetURLRefreshTTL(t *testing.T) {
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+	code := "a"
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+
+	if _, err := store.SaveNew(code, "https://go.dev"); err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+
+	shortTTL := 10 * time.Second
+	if err := store.rdb.Expire(ctx, linkKey(code), shortTTL).Err(); err != nil {
+		t.Fatalf("не удалось уменьшить TTL: %v", err)
+	}
+
+	if _, err := store.GetURL(code); err != nil {
+		t.Fatalf("ошибка при GetURL: %v", err)
+	}
+
+	remaining, err := store.rdb.TTL(ctx, linkKey(code)).Result()
+	if err != nil {
+		t.Fatalf("не удалось получить TTL: %v", err)
+	}
+	if remaining <= shortTTL {
+		t.Fatalf("ожидали, что GetURL продлит TTL больше %v, получили %v", shortTTL, remaining)
+	}
+	if remaining > ttl {
+		t.Fatalf("ожидали TTL не больше %v, получили %v", ttl, remaining)
+	}
+}
