@@ -124,6 +124,9 @@ func TestClosedClient(t *testing.T) {
 	if err == nil {
 		t.Fatalf("при закрытом клиенте ожидали ошибку, получили %q, %v", got, err)
 	}
+	if errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("при закрытом клиенте ожидали ошибку соединения, а не ErrNotFound")
+	}
 }
 
 func TestNotFound(t *testing.T) {
