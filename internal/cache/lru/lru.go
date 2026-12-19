@@ -49,12 +49,18 @@ func (c *LRU) Set(code, url string) {
 		return
 	}
 
+	if c.ll.Len() >= c.capacity {
+		oldest := c.ll.Back()
+		e := oldest.Value.(*entry)
+		delete(c.items, e.code)
+		e.code = code
+		e.url = url
+		c.ll.MoveToFront(oldest)
+		c.items[code] = oldest
+		return
+	}
+
 	el = c.ll.PushFront(&entry{code: code, url: url})
 	c.items[code] = el
 
-	if c.ll.Len() > c.capacity {
-		oldest := c.ll.Back()
-		c.ll.Remove(oldest)
-		delete(c.items, oldest.Value.(*entry).code)
-	}
 }
