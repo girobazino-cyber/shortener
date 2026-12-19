@@ -1,0 +1,18 @@
+name: CI
+on:
+  push:
+    branches: [main]   # после мержа в main
+  pull_request:        # на каждый PR и каждый пуш в него
+
+jobs:
+  test:
+    runs-on: ubuntu-latest        # на какой машине
+    steps:
+      - uses: actions/checkout@v4 # скачать код репозитория
+      - uses: actions/setup-go@v5 # поставить Go
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...         # статический анализ
+      - run: go test -race ./...        # тесты
+      - run: docker build --target app . # проверка докера
+      - run: docker build --target migrate . # проверка миграции
