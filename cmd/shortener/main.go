@@ -71,6 +71,7 @@ func main() {
 	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
 	cacheTTL := envDuration("CACHE_TTL", 5*time.Minute)
 	cacheSize := envInt("CACHE_SIZE", 1000)
+
 	addr := os.Getenv("ADDR")
 
 	if addr == "" {
@@ -80,12 +81,22 @@ func main() {
 	redisAddr := os.Getenv("REDIS_ADDR")
 	dbURL := os.Getenv("DATABASE_URL")
 	var storage service.LinkRepository
-
-	if dbURL != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		if redisAddr != "" {
-			slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
+	storageType := os.Getenv("STORAGE")
+	switch storageType {
+	case "redis":
+		if redisAddr == "" {
+			slog.Error("STORAGE=redis требует REDIS_ADDR")
+			os.Exit(1)
 		}
+		redisStore := redis.NewRedisStore(redisAddr, linkTTL)
+		storage = redisStore
+		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
+	case "postgres":
+		if dbURL == "" {
+			slog.Error("STORAGE=redis требует DATABASE_URL")
+			os.Exit(1)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		postgresStorage, err := postgres.NewPostgresStore(ctx, dbURL, linkTTL)
 		cancel()
 		if err != nil {
@@ -95,18 +106,42 @@ func main() {
 		go postgresStorage.Croner(interval)
 		storage = postgresStorage
 		slog.Info("используется Postgres хранилище")
-
-	} else if redisAddr != "" {
-		redisStore := redis.NewRedisStore(redisAddr, linkTTL)
-		storage = redisStore
-		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
-
-	} else {
+	case "memory", "":
 		mem := memory.NewStore(linkTTL)
 		go mem.Croner(interval)
 		storage = mem
 		slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
+	default:
+		slog.Error("неверный STORAGE", "storage", storageType)
+		os.Exit(1)
 	}
+
+	//if dbURL != "" {
+	//	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	//	if redisAddr != "" {
+	//		slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
+	//	}
+	//	postgresStorage, err := postgres.NewPostgresStore(ctx, dbURL, linkTTL)
+	//	cancel()
+	//	if err != nil {
+	//		slog.Error("не удалось подключиться к postgres", "err", err)
+	//		os.Exit(1)
+	//	}
+	//	go postgresStorage.Croner(interval)
+	//	storage = postgresStorage
+	//	slog.Info("используется Postgres хранилище")
+	//
+	//} else if redisAddr != "" {
+	//	redisStore := redis.NewRedisStore(redisAddr, linkTTL)
+	//	storage = redisStore
+	//	slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
+	//
+	//} else {
+	//	mem := memory.NewStore(linkTTL)
+	//	go mem.Croner(interval)
+	//	storage = mem
+	//	slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
+	//}
 
 	baseUrl := os.Getenv("BASE_URL")
 	if baseUrl == "" {
