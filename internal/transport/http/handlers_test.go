@@ -105,3 +105,51 @@ func TestShortenErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestRedirect(t *testing.T) {
+	tests := []struct {
+		name         string
+		url          string
+		err          error
+		wantStatus   int
+		wantLocation string
+	}{
+		{
+			name:         "успешный redirect",
+			url:          "https://go.dev",
+			wantStatus:   http.StatusFound,
+			wantLocation: "https://go.dev",
+		},
+		{
+			name:       "ссылка не найдена",
+			err:        service.ErrLinkNotFound,
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "ошибка сервиса",
+			err:        errors.New("база упала"),
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := &fakeService{url: tt.url, err: tt.err}
+			h := NewHandler(svc, "http://localhost:8080/")
+
+			req := httptest.NewRequest(http.MethodGet, "/abc123", nil)
+			rec := httptest.NewRecorder()
+			mux := http.NewServeMux()
+			h.Register(mux)
+			mux.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("получили статус %d, ожидали %d", rec.Code, tt.wantStatus)
+			}
+
+			gotLoc := rec.Header().Get("Location")
+			if gotLoc != tt.wantLocation {
+				t.Fatalf("получили Location %q, ожидали %q", gotLoc, tt.wantLocation)
+			}
+		})
+	}
+}
