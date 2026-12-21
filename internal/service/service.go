@@ -21,12 +21,12 @@ type LinkRepository interface {
 	GetLink(code string) (domain.Link, error)
 }
 
-type Service struct {
+type LinkService struct {
 	storage LinkRepository
 }
 
-func NewService(store LinkRepository) *Service {
-	return &Service{storage: store}
+func NewLinkService(store LinkRepository) *LinkService {
+	return &LinkService{storage: store}
 }
 
 const maxAttempts = 10
@@ -34,7 +34,7 @@ const maxAttempts = 10
 var ErrInvalidURL = errors.New("это не ссылка")
 var ErrNoFreeCode = errors.New("виноват сервис, не смог найти свободный код")
 
-func (s *Service) Shorten(long string) (string, error) {
+func (s *LinkService) Shorten(long string) (string, error) {
 	if !strings.HasPrefix(long, "http://") && !strings.HasPrefix(long, "https://") {
 		return "", ErrInvalidURL
 	}
@@ -51,10 +51,10 @@ func (s *Service) Shorten(long string) (string, error) {
 	return "", ErrNoFreeCode
 }
 
-func (s *Service) GetLink(code string) (domain.Link, error) {
+func (s *LinkService) GetLink(code string) (domain.Link, error) {
 	return s.storage.GetLink(code)
 }
 
-func (s *Service) Resolve(code string) (string, error) {
+func (s *LinkService) Resolve(code string) (string, error) {
 	return s.storage.GetURL(code)
 }

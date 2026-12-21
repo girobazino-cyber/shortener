@@ -84,7 +84,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 
-	svc := service.NewService(storage)
+	svc := service.NewLinkService(storage)
 	mux.HandleFunc("POST /shorten", httptransport.ShortenHandler(svc, baseUrl))
 	mux.HandleFunc("GET /{code}", httptransport.RedirectHandler(svc))
 	mux.HandleFunc("GET /stats/{code}", httptransport.StatsHandler(svc))
