@@ -59,7 +59,7 @@ func (h *Handler) shorten(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code, err := h.svc.Shorten(req.URL)
-	if errors.Is(err, service.ErrLinkNotFound) {
+	if errors.Is(err, service.ErrInvalidURL) {
 		slog.Warn("неправильная ссылка при передаче", "url", req.URL, "err", err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
