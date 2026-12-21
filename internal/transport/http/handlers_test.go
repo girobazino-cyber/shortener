@@ -1,0 +1,107 @@
+package http
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"shortener/internal/domain"
+	"shortener/internal/service"
+	"strings"
+	"testing"
+)
+
+type fakeService struct {
+	code string
+	url  string
+	err  error
+	link domain.Link
+}
+
+func (f *fakeService) Shorten(long string) (string, error) {
+	if f.err != nil {
+		return "", f.err
+	}
+	return f.code, nil
+}
+
+func (f *fakeService) GetLink(code string) (domain.Link, error) {
+	if f.err != nil {
+		return domain.Link{}, f.err
+	}
+	return f.link, nil
+}
+
+func (f *fakeService) Resolve(code string) (string, error) {
+	if f.err != nil {
+		return "", f.err
+	}
+	return f.url, nil
+}
+
+func TestShortenBadJSON(t *testing.T) {
+	svc := &fakeService{}
+
+	h := NewHandler(svc, "http://localhost:8080/")
+	req := httptest.NewRequest(http.MethodPost, "/shorten", strings.NewReader("{testBadJson"))
+
+	rec := httptest.NewRecorder()
+	h.shorten(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("статус %d, хотели %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+func TestShortenOK(t *testing.T) {
+	svc := &fakeService{code: "test"}
+	h := NewHandler(svc, "http://localhost:8080/")
+	req := httptest.NewRequest(http.MethodPost, "/shorten", strings.NewReader(`{"url":"https://go.dev"}`))
+	rec := httptest.NewRecorder()
+	h.shorten(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("статус %d, хотели %d", rec.Code, http.StatusOK)
+	}
+
+	var resp shortenResponse
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("не удалось разобрать JSON ответа: %v", err)
+	}
+
+	wantShort := "http://localhost:8080/test"
+	if resp.Short != wantShort {
+		t.Fatalf("получили short %q, хотели %q", resp.Short, wantShort)
+	}
+
+}
+
+func TestShortenErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+	}{
+		{
+			name:       "неправильная ссылка",
+			err:        service.ErrInvalidURL,
+			wantStatus: http.StatusBadRequest,
+		},
+
+		{
+			name:       "ошибка сервиса",
+			err:        errors.New("база упала"),
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := &fakeService{err: tt.err}
+			h := NewHandler(svc, "http://localhost:8080/")
+			req := httptest.NewRequest(http.MethodPost, "/shorten", strings.NewReader(`{"url":"https://go.dev"}`))
+			rec := httptest.NewRecorder()
+			h.shorten(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("получили статус %d, ожидали %d", rec.Code, tt.wantStatus)
+			}
+		})
+	}
+}
