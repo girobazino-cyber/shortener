@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"strings"
 )
 
@@ -33,6 +34,7 @@ const maxAttempts = 10
 
 var ErrInvalidURL = errors.New("это не ссылка")
 var ErrNoFreeCode = errors.New("виноват сервис, не смог найти свободный код")
+var ErrLinkNotFound = errors.New("ссылка не найдена")
 
 func (s *LinkService) Shorten(long string) (string, error) {
 	if !strings.HasPrefix(long, "http://") && !strings.HasPrefix(long, "https://") {
@@ -52,9 +54,24 @@ func (s *LinkService) Shorten(long string) (string, error) {
 }
 
 func (s *LinkService) GetLink(code string) (domain.Link, error) {
-	return s.storage.GetLink(code)
+
+	link, err := s.storage.GetLink(code)
+	if errors.Is(err, storage.ErrNotFound) {
+		return domain.Link{}, ErrLinkNotFound
+	}
+	if err != nil {
+		return domain.Link{}, fmt.Errorf("чтение ссылки: %w", err)
+	}
+	return link, nil
 }
 
 func (s *LinkService) Resolve(code string) (string, error) {
-	return s.storage.GetURL(code)
+	long, err := s.storage.GetURL(code)
+	if errors.Is(err, storage.ErrNotFound) {
+		return "", ErrLinkNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("получение ссылки: %w", err)
+	}
+	return long, nil
 }
