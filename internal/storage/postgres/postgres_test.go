@@ -1,12 +1,12 @@
-package main
+package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"shortener/internal/storage"
 	"testing"
 	"time"
-
-	"database/sql"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -48,7 +48,7 @@ func newTestPostgres(t *testing.T) *PostgresStore {
 		t.Fatalf("не удалось выбрать диалект goose: %v", err)
 	}
 
-	err = goose.Up(db, "migrations")
+	err = goose.Up(db, "../../../migrations")
 	if err != nil {
 		t.Fatalf("не удалось применить миграции: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestPostgresSaveAndGet(t *testing.T) {
 		t.Fatalf("ожидали true при сохранении новой записи, получили false")
 	}
 	//затем проверить Get
-	gotURL, err := store.Get(code)
+	gotURL, err := store.GetURL(code)
 	if err != nil {
 		t.Fatalf("ошибка при получении ссылки: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestPostgresStore_SaveNewDuplicate(t *testing.T) {
 	if saveSecond {
 		t.Fatalf("ожидали false при уже существующего кода, получили true")
 	}
-	gotUrl, err := store.Get(code)
+	gotUrl, err := store.GetURL(code)
 	if err != nil {
 		t.Fatalf("ошибка при получении ссылки: %v", err)
 	}
@@ -118,8 +118,8 @@ func TestPostgresStore_GetNotFound(t *testing.T) {
 	//проверить Get по несуществующему коду
 	store := newTestPostgres(t)
 	codeFalse := "nope"
-	gotUrl, err := store.Get(codeFalse)
-	if !errors.Is(err, ErrNotFound) {
+	gotUrl, err := store.GetURL(codeFalse)
+	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound, получили: %v", err)
 	}
 	if gotUrl != "" {
@@ -150,12 +150,12 @@ func TestPostgresStore_GetAndGetStatExpired(t *testing.T) {
 		t.Fatalf("не удалось обновить last_seen: %v", err)
 	}
 
-	_, err = store.Get(code)
-	if !errors.Is(err, ErrNotFound) {
+	_, err = store.GetURL(code)
+	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у Get, получили: %v", err)
 	}
-	_, err = store.GetStat(code)
-	if !errors.Is(err, ErrNotFound) {
+	_, err = store.GetLink(code)
+	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у GetStat, получили: %v", err)
 	}
 
