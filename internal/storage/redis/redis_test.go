@@ -269,3 +269,40 @@ func TestSaveNewConcurrentSameCode(t *testing.T) {
 	}
 
 }
+
+func TestGetURLConcurrentVisits(t *testing.T) {
+	const n = 50
+
+	var wg sync.WaitGroup
+
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+	code := "abc"
+	wantURL := "https://go.dev"
+	_, err := store.SaveNew(code, wantURL)
+	if err != nil {
+		t.Fatalf("не удалось сохранить ссылку, %v", err)
+	}
+	for range n {
+		wg.Go(func() {
+			got, err := store.GetURL(code)
+			if err != nil {
+				t.Errorf("не удалось выполнить GET к коду, %v", err)
+				return
+			}
+			if got != wantURL {
+				t.Errorf("ожидали URL %q, получили %q", wantURL, got)
+				return
+			}
+		})
+	}
+	wg.Wait()
+
+	link, err := store.GetLink(code)
+	if err != nil {
+		t.Fatalf("не удалось получить данные ссылки: %v", err)
+	}
+	if link.Visits != n {
+		t.Fatalf("ожидали %d visits, получили %d", n, link.Visits)
+	}
+}
