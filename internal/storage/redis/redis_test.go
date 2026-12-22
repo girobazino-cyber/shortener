@@ -306,3 +306,50 @@ func TestGetURLConcurrentVisits(t *testing.T) {
 		t.Fatalf("ожидали %d visits, получили %d", n, link.Visits)
 	}
 }
+
+func TestGetLinkDoesNotRefreshTTL(t *testing.T) {
+	const n = 50
+
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+	code := "abc"
+	wantURL := "https://go.dev"
+
+	if _, err := store.SaveNew(code, wantURL); err != nil {
+		t.Fatalf("не удалось сохранить ссылку: %v", err)
+	}
+
+	ctx := context.Background()
+
+	shortTTL := 10 * time.Second
+	if err := store.rdb.Expire(ctx, linkKey(code), shortTTL).Err(); err != nil {
+		t.Fatalf("не удалось уменьшить TTL: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for range n {
+		wg.Go(func() {
+			got, err := store.GetLink(code)
+			if err != nil {
+				t.Errorf("не удалось выполнить GetLink: %v", err)
+				return
+			}
+			if got.URL != wantURL {
+				t.Errorf("ожидали URL %q, получили %q", wantURL, got.URL)
+			}
+			if got.Visits != 0 {
+				t.Errorf("ожидали 0 визитов, получили %d", got.Visits)
+			}
+		})
+	}
+
+	wg.Wait()
+
+	remTTL, err := store.rdb.TTL(ctx, linkKey(code)).Result()
+	if err != nil {
+		t.Fatalf("не удалось получить TTL: %v", err)
+	}
+	if remTTL <= 0 || remTTL > shortTTL {
+		t.Fatalf("TTL не должен был обновиться: ожидали <= %v, получили %v", shortTTL, remTTL)
+	}
+}
