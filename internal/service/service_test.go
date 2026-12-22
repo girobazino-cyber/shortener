@@ -73,7 +73,7 @@ func (f *countLies) GetLink(code string) (domain.Link, error) {
 func TestShortenRetriesWhenBusy(t *testing.T) {
 	busy := newCountLies(2)
 	url := "https://go.dev"
-	svc := NewService(busy)
+	svc := NewLinkService(busy)
 
 	code, err := svc.Shorten(url)
 	if err != nil {
@@ -96,7 +96,7 @@ func TestShortenRetriesWhenBusy(t *testing.T) {
 func TestShortenGivesUpWhenAlwaysBusy(t *testing.T) {
 	busy := newCountLies(1000)
 	url := "https://go.dev"
-	svc := NewService(busy)
+	svc := NewLinkService(busy)
 
 	code, err := svc.Shorten(url)
 	if !errors.Is(err, ErrNoFreeCode) {
@@ -115,12 +115,12 @@ func TestShortenValidURL(t *testing.T) {
 	fake := newFakeStore()
 	url := "https://go.dev"
 
-	svc := NewService(fake)
+	svc := NewLinkService(fake)
 	code, err := svc.Shorten(url)
 	if err != nil {
 		t.Fatalf("для нормальной ссылки ошибки быть не должно,получили. %v ", err)
 	}
-	if code == ""{
+	if code == "" {
 		t.Fatal("ждали непустой код, получили пустую строку")
 	}
 	if got := fake.data[code]; got != url {
@@ -130,7 +130,7 @@ func TestShortenValidURL(t *testing.T) {
 
 func TestShortenInvalidUrl(t *testing.T) {
 	fake := newFakeStore()
-	svc := NewService(fake)
+	svc := NewLinkService(fake)
 	code, err := svc.Shorten("кот")
 	if !errors.Is(err, ErrInvalidURL) {
 		t.Errorf("want %v, got %v", ErrInvalidURL, err)

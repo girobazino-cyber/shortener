@@ -84,10 +84,10 @@ func main() {
 	}
 	mux := http.NewServeMux()
 
-	svc := service.NewService(storage)
-	mux.HandleFunc("POST /shorten", httptransport.ShortenHandler(svc, baseUrl))
-	mux.HandleFunc("GET /{code}", httptransport.RedirectHandler(svc))
-	mux.HandleFunc("GET /stats/{code}", httptransport.StatsHandler(svc))
+	svc := service.NewLinkService(storage)
+	h := httptransport.NewHandler(svc, baseUrl)
+	h.Register(mux)
+
 	slog.Info("сервер запущен", "addr", addr, "base_url", baseUrl, "cleanup_interval", interval, "link_ttl", linkTTL)
 
 	err := http.ListenAndServe(addr, httptransport.WithLogging(httptransport.WithRecover(mux)))
