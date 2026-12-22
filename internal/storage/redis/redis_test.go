@@ -185,7 +185,7 @@ func TestGetLinkDoesNotChangeVisits(t *testing.T) {
 		t.Fatalf("ошибка при GetLink: %v", err)
 	}
 
-	got, err = store.GetLink(code)
+	got, err := store.GetLink(code)
 	if err != nil {
 		t.Fatalf("ошибка при GetLink: %v", err)
 	}
