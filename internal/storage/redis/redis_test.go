@@ -3,7 +3,9 @@ package redis
 import (
 	"context"
 	"errors"
+	"fmt"
 	"shortener/internal/storage"
+	"sync"
 	"testing"
 	"time"
 
@@ -224,4 +226,46 @@ func TestGetURLRefreshTTL(t *testing.T) {
 	if remaining > ttl {
 		t.Fatalf("ожидали TTL не больше %v, получили %v", ttl, remaining)
 	}
+}
+
+func TestSaveNewConcurrentSameCode(t *testing.T) {
+	const n = 10
+	var winnerURL string
+
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+
+	wins := 0 // победитель в любом случае должен быть 1.
+
+	ttl := 5 * time.Minute
+	store := newTestStore(t, ttl)
+
+	for i := range n {
+		wg.Go(func() {
+			url := fmt.Sprintf("https://go.dev/%d", i)
+			created, err := store.SaveNew("same", url)
+			if err != nil {
+				t.Errorf("ошибка при сохранении: %v", err)
+				return
+			}
+			if created {
+				mu.Lock()
+				defer mu.Unlock()
+				winnerURL = url
+				wins++
+			}
+		})
+	}
+	wg.Wait()
+	if wins != 1 {
+		t.Fatalf("ожидали wins = 1, получили %d", wins)
+	}
+	got, err := store.GetLink("same")
+	if err != nil {
+		t.Fatalf("ошибка при получении: %v", err)
+	}
+	if got.URL != winnerURL {
+		t.Fatalf("ожидали URL %q, получили %q", winnerURL, got.URL)
+	}
+
 }
