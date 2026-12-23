@@ -27,11 +27,18 @@ services:     ##все части приложения которые будем
     volumes:
       - pgdata:/var/lib/postgresql
   redis: ##сервис redis
-    image: redis:8 #готовый образ скачивает из Docker hub.
+    image: redis:7 #готовый образ скачивает из Docker hub.
+    healthcheck: # проверка работает ли redis
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 2s
+      timeout: 3s
+      retries: 10
     ports:
       - "6380:6379"
   backend: ##сервис backend
     depends_on:
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy #проверяем что бд работает
       migrate:
@@ -45,6 +52,9 @@ services:     ##все части приложения которые будем
       BASE_URL: http://localhost:8080/
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB} #постгрес слушает свой родной порт 5432
       LOG_LEVEL: ${LOG_LEVEL}
+      REDIS_ADDR: redis:6379
+      CACHE: redis
+      STORAGE: postgres
     ports:
       - "8080:8080"
 

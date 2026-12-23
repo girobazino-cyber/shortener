@@ -7,12 +7,16 @@ import (
 	"net/http"
 	"os"
 	"shortener/internal/cache/lru"
+	"shortener/internal/cache/rediscache"
 	"shortener/internal/service"
 	"shortener/internal/storage/memory"
 	"shortener/internal/storage/postgres"
 	"shortener/internal/storage/redis"
 	httptransport "shortener/internal/transport/http"
+	"strconv"
 	"time"
+
+	goredis "github.com/redis/go-redis/v9"
 )
 
 // envDuration читает переменную окружения по ключу key, парсит её в time.Duration и возвращает значение по умолчанию
@@ -30,6 +34,29 @@ func envDuration(key string, def time.Duration) time.Duration {
 	}
 	return def
 }
+
+// envInt возвращает положительное целое число из переменной окружения key.
+// Если переменная меньше либо равна нулю,
+// функция пишет предупреждение в лог и возвращает def.
+func envInt(key string, def int) int {
+	envVal := os.Getenv(key)
+	if envVal == "" {
+		return def
+	}
+
+	value, err := strconv.Atoi(envVal)
+	if err != nil {
+		slog.Warn("некорректное целое число в переменной окружения, используется значение по умолчанию", "key", key, "value", envVal, "default", def, "error", err)
+		return def
+	}
+
+	if value <= 0 {
+		slog.Warn("неположительное число в переменной окружения, используется значение по умолчанию", "key", key, "value", value, "default", def)
+		return def
+	}
+
+	return value
+}
 func main() {
 	level := slog.LevelInfo
 	if os.Getenv("LOG_LEVEL") == "debug" {
@@ -42,6 +69,9 @@ func main() {
 
 	linkTTL := envDuration("LINK_TTL", 10*time.Minute)
 	interval := envDuration("CLEANUP_INTERVAL", 30*time.Second)
+	cacheTTL := envDuration("CACHE_TTL", 5*time.Minute)
+	cacheSize := envInt("CACHE_SIZE", 1000)
+
 	addr := os.Getenv("ADDR")
 
 	if addr == "" {
@@ -51,14 +81,24 @@ func main() {
 	redisAddr := os.Getenv("REDIS_ADDR")
 	dbURL := os.Getenv("DATABASE_URL")
 	var storage service.LinkRepository
-
-	if dbURL != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if redisAddr != "" {
-			slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
+	storageType := os.Getenv("STORAGE")
+	switch storageType {
+	case "redis":
+		if redisAddr == "" {
+			slog.Error("STORAGE=redis требует REDIS_ADDR")
+			os.Exit(1)
 		}
+		redisStore := redis.NewRedisStore(redisAddr, linkTTL)
+		storage = redisStore
+		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
+	case "postgres":
+		if dbURL == "" {
+			slog.Error("STORAGE=redis требует DATABASE_URL")
+			os.Exit(1)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		postgresStorage, err := postgres.NewPostgresStore(ctx, dbURL, linkTTL)
+		cancel()
 		if err != nil {
 			slog.Error("не удалось подключиться к postgres", "err", err)
 			os.Exit(1)
@@ -66,29 +106,47 @@ func main() {
 		go postgresStorage.Croner(interval)
 		storage = postgresStorage
 		slog.Info("используется Postgres хранилище")
-
-	} else if redisAddr != "" {
-		redisStore := redis.NewRedisStore(redisAddr, linkTTL)
-		storage = redisStore
-		slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
-
-	} else {
+	case "memory", "":
 		mem := memory.NewStore(linkTTL)
 		go mem.Croner(interval)
 		storage = mem
 		slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
+	default:
+		slog.Error("неверный STORAGE", "storage", storageType)
+		os.Exit(1)
 	}
 
 	baseUrl := os.Getenv("BASE_URL")
 	if baseUrl == "" {
 		baseUrl = "http://localhost:8080/"
 	}
+
+	var cache service.LinkCache
+	cacheType := os.Getenv("CACHE")
+
+	switch cacheType {
+	case "redis":
+		client := goredis.NewClient(&goredis.Options{Addr: redisAddr})
+
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+
+		if err := client.Ping(ctx).Err(); err != nil {
+			slog.Error("не удалось подключиться к Redis", "addr", client.Options().Addr, "error", err)
+			os.Exit(1)
+		}
+		cancel()
+		cache = rediscache.New(client, cacheTTL)
+		slog.Info("cache инициализирован", "type", "redis", "addr", client.Options().Addr)
+	case "lru", "":
+		cache = lru.New(cacheSize)
+		slog.Info("cache инициализирован", "type", "lru", "size", cacheSize)
+	default:
+		slog.Error("неверное название кэша", "value", cacheType)
+		os.Exit(1)
+	}
+
 	mux := http.NewServeMux()
-
-
-	cache := lru.New(1000)
-
-	svc := service.NewLinkService(storage,cache)
+	svc := service.NewLinkService(storage, cache)
 	h := httptransport.NewHandler(svc, baseUrl)
 	h.Register(mux)
 
