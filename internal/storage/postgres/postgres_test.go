@@ -160,3 +160,58 @@ func TestPostgresStore_GetAndGetStatExpired(t *testing.T) {
 	}
 
 }
+
+func TestPostgresStore_RecordVisit(t *testing.T) {
+	store := newTestPostgres(t)
+	code := "а"
+	url := "https://go.dev"
+
+	save, err := store.SaveNew(code, url)
+	if err != nil {
+		t.Fatalf("ошибка при сохранении: %v", err)
+	}
+	if !save {
+		t.Fatalf("ожидали true при сохранении новой записи, получили false")
+	}
+
+	if err := store.RecordVisit(code); err != nil {
+		t.Fatalf("ошибка при записи визита: %v", err)
+	}
+
+	stat, err := store.GetLink(code)
+	if err != nil {
+		t.Fatalf("ошибка при получении статистики: %v", err)
+	}
+	if stat.Visits != 1 {
+		t.Fatalf("ожидали 1 визит, получили %d", stat.Visits)
+	}
+}
+
+func TestPostgresStore_RecordVisitExpired(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	store := newTestPostgres(t)
+	code := "old_visit"
+	url := "https://go.dev"
+
+	save, err := store.SaveNew(code, url)
+	if err != nil {
+		t.Fatalf("ошибка при сохранении ссылки: %v", err)
+	}
+	if !save {
+		t.Fatalf("ожидали true при сохранении новой записи, получили false")
+	}
+
+	sqlCommand := `UPDATE link
+					SET last_seen = NOW() - INTERVAL '20 minutes'
+					WHERE code = $1`
+	if _, err := store.pdb.Exec(ctx, sqlCommand, code); err != nil {
+		t.Fatalf("не удалось обновить last_seen: %v", err)
+	}
+
+	err = store.RecordVisit(code)
+	if !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("ожидали ошибку ErrNotFound у RecordVisit, получили: %v", err)
+	}
+}

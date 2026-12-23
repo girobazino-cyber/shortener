@@ -89,3 +89,16 @@ func (s *Store) Croner(interval time.Duration) {
 		s.staleCrone()
 	}
 }
+
+func (s *Store) RecordVisit(code string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.links[code]
+	if !ok {
+		return storage.ErrNotFound
+	}
+	l.Visits++
+	l.LastSeen = time.Now()
+	s.links[code] = l
+	return nil
+}
