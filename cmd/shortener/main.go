@@ -116,33 +116,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	//if dbURL != "" {
-	//	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	//	if redisAddr != "" {
-	//		slog.Warn("заданы оба адреса (Postgres и Redis), приоритет отдан Postgres")
-	//	}
-	//	postgresStorage, err := postgres.NewPostgresStore(ctx, dbURL, linkTTL)
-	//	cancel()
-	//	if err != nil {
-	//		slog.Error("не удалось подключиться к postgres", "err", err)
-	//		os.Exit(1)
-	//	}
-	//	go postgresStorage.Croner(interval)
-	//	storage = postgresStorage
-	//	slog.Info("используется Postgres хранилище")
-	//
-	//} else if redisAddr != "" {
-	//	redisStore := redis.NewRedisStore(redisAddr, linkTTL)
-	//	storage = redisStore
-	//	slog.Info("используется Redis хранилище", "redisAddr", redisAddr)
-	//
-	//} else {
-	//	mem := memory.NewStore(linkTTL)
-	//	go mem.Croner(interval)
-	//	storage = mem
-	//	slog.Info("используется in-memory хранилище", "cleanup_interval", interval)
-	//}
-
 	baseUrl := os.Getenv("BASE_URL")
 	if baseUrl == "" {
 		baseUrl = "http://localhost:8080/"
