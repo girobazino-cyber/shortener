@@ -5,24 +5,26 @@ import (
 	"fmt"
 	"log/slog"
 	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"strings"
 )
 
 type LinkRepository interface {
-	// Get возвращает длинную ссылку по коду и засчитывает переход.
+	// GetURL возвращает длинную ссылку по коду и засчитывает переход.
 	// url, nil - нашлось; "", ErrNotFound - такого кода нет; "", err - хранилище сломалось или недоступно.
-	Get(code string) (string, error)
+	GetURL(code string) (string, error)
 	// SaveNew сохраняет длинную ссылку по указанному коду фиксируя время создания
 	// и начальное время последнего использования.
 	// true, nil - ссылка успешно сохранилась; false, nil - код занят, попробуй другой; false, err - хранилище сломалось или недоступно.
 	SaveNew(code, url string) (bool, error)
-	// GetStat возвращает статистику ссылки по коду.
-	// Stats, nil - статистика успешно прочитана и передана; Stats{}, ErrNotFound - такого кода нет; Stats{}, err - хранилище сломалось или недоступно.
+	// GetLink возвращает ссылку по коду.
+	// Link, nil - ссылка успешно прочитана и передана; Link{}, ErrNotFound - такого кода нет; Link{}, err - хранилище сломалось или недоступно.
 	// Не засчитывает переход и жизнь ссылки не продлевает.
-	GetStat(code string) (domain.Stats, error)
 	// RecordVisit засчитывает переход по коду: visits +1 и время последнего визита.
 	// Возвращает domain.ErrNotFound, если ссылки нет или она истекла.
 	RecordVisit(code string) error
+
+	GetLink(code string) (domain.Link, error)
 }
 
 // LinkCache хранит пары code->url чтобы не ходить в базу.
@@ -31,25 +33,22 @@ type LinkCache interface {
 	Set(code, url string)
 }
 
-type Service struct {
-	storage        LinkRepository
-	cache          LinkCache
-	serviceAddress string
+type LinkService struct {
+	cache   LinkCache
+	storage LinkRepository
 }
 
-func NewService(store LinkRepository, baseURL string, cache LinkCache) *Service {
-	return &Service{
-		storage:        store,
-		serviceAddress: baseURL,
-		cache:          cache}
+func NewLinkService(store LinkRepository, cache LinkCache) *LinkService {
+	return &LinkService{storage: store, cache: cache}
 }
 
 const maxAttempts = 10
 
 var ErrInvalidURL = errors.New("это не ссылка")
 var ErrNoFreeCode = errors.New("виноват сервис, не смог найти свободный код")
+var ErrLinkNotFound = errors.New("ссылка не найдена")
 
-func (s *Service) Shorten(long string) (string, error) {
+func (s *LinkService) Shorten(long string) (string, error) {
 	if !strings.HasPrefix(long, "http://") && !strings.HasPrefix(long, "https://") {
 		return "", ErrInvalidURL
 	}
@@ -60,32 +59,44 @@ func (s *Service) Shorten(long string) (string, error) {
 			return "", fmt.Errorf("сохранение ссылки: %w", err)
 		}
 		if ok {
-			short := s.serviceAddress + code
-			return short, nil
+			return code, nil
 		}
 	}
 	return "", ErrNoFreeCode
-
 }
 
-func (s *Service) Stats(code string) (domain.Stats, error) {
-	return s.storage.GetStat(code)
+func (s *LinkService) GetLink(code string) (domain.Link, error) {
+
+	link, err := s.storage.GetLink(code)
+	if errors.Is(err, storage.ErrNotFound) {
+		return domain.Link{}, ErrLinkNotFound
+	}
+	if err != nil {
+		return domain.Link{}, fmt.Errorf("чтение ссылки: %w", err)
+	}
+	return link, nil
 }
 
-func (s *Service) Resolve(code string) (string, error) {
+func (s *LinkService) Resolve(code string) (string, error) {
 	url, ok := s.cache.Get(code)
 	if ok {
 		slog.Debug("кэш: попадание", "code", code)
 		err := s.storage.RecordVisit(code)
+		if errors.Is(err, storage.ErrNotFound) {
+			return "", ErrLinkNotFound
+		}
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("засчитать переход: %w", err)
 		}
 		return url, nil
 	}
 	slog.Debug("кэш: промах", "code", code)
-	url, err := s.storage.Get(code)
+	url, err := s.storage.GetURL(code)
+	if errors.Is(err, storage.ErrNotFound) {
+		return "", ErrLinkNotFound
+	}
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("получение ссылки: %w", err)
 	}
 	s.cache.Set(code, url)
 	return url, nil

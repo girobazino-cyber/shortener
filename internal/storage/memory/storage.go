@@ -3,40 +3,34 @@ package memory
 import (
 	"log/slog"
 	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"sync"
 	"time"
 )
 
-type Link struct {
-	url       string
-	lastSeen  time.Time
-	createdAt time.Time
-	visits    int
-}
-
 type Store struct {
-	links   map[string]Link
+	links   map[string]domain.Link
 	linkTTL time.Duration
 	mu      sync.RWMutex
 }
 
 func NewStore(ttl time.Duration) *Store {
-	return &Store{links: make(map[string]Link), linkTTL: ttl}
+	return &Store{links: make(map[string]domain.Link), linkTTL: ttl}
 }
 
-func (s *Store) Get(code string) (string, error) {
+func (s *Store) GetURL(code string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	l, ok := s.links[code]
 	if !ok {
-		return "", domain.ErrNotFound
+		return "", storage.ErrNotFound
 	}
-	l.lastSeen = time.Now()
-	l.visits++
+	l.LastSeen = time.Now()
+	l.Visits++
 	s.links[code] = l
 
-	return l.url, nil
+	return l.URL, nil
 }
 
 func (s *Store) SaveNew(code, url string) (bool, error) {
@@ -47,28 +41,28 @@ func (s *Store) SaveNew(code, url string) (bool, error) {
 	if ok {
 		return false, nil
 	}
-	l := Link{
-		url:       url,
-		lastSeen:  now,
-		createdAt: now,
+	l := domain.Link{
+		URL:       url,
+		LastSeen:  now,
+		CreatedAt: now,
 	}
 	s.links[code] = l
 
 	return true, nil
 }
 
-func (s *Store) GetStat(code string) (domain.Stats, error) {
+func (s *Store) GetLink(code string) (domain.Link, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	l, ok := s.links[code]
 	if !ok {
-		return domain.Stats{}, domain.ErrNotFound
+		return domain.Link{}, storage.ErrNotFound
 	}
-	return domain.Stats{
-		URL:       l.url,
-		CreatedAt: l.createdAt,
-		LastVisit: l.lastSeen,
-		Visits:    l.visits,
+	return domain.Link{
+		URL:       l.URL,
+		CreatedAt: l.CreatedAt,
+		LastSeen:  l.LastSeen,
+		Visits:    l.Visits,
 	}, nil
 }
 
@@ -78,7 +72,7 @@ func (s *Store) staleCrone() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for code, l := range s.links {
-		if now.Sub(l.lastSeen) >= s.linkTTL {
+		if now.Sub(l.LastSeen) >= s.linkTTL {
 			delete(s.links, code)
 			countDeleted++
 		}
@@ -101,10 +95,10 @@ func (s *Store) RecordVisit(code string) error {
 	defer s.mu.Unlock()
 	l, ok := s.links[code]
 	if !ok {
-		return domain.ErrNotFound
+		return storage.ErrNotFound
 	}
-	l.visits++
-	l.lastSeen = time.Now()
+	l.Visits++
+	l.LastSeen = time.Now()
 	s.links[code] = l
 	return nil
 }

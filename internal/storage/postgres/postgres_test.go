@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"testing"
 	"time"
 
@@ -78,7 +78,7 @@ func TestPostgresSaveAndGet(t *testing.T) {
 		t.Fatalf("ожидали true при сохранении новой записи, получили false")
 	}
 	//затем проверить Get
-	gotURL, err := store.Get(code)
+	gotURL, err := store.GetURL(code)
 	if err != nil {
 		t.Fatalf("ошибка при получении ссылки: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestPostgresStore_SaveNewDuplicate(t *testing.T) {
 	if saveSecond {
 		t.Fatalf("ожидали false при уже существующего кода, получили true")
 	}
-	gotUrl, err := store.Get(code)
+	gotUrl, err := store.GetURL(code)
 	if err != nil {
 		t.Fatalf("ошибка при получении ссылки: %v", err)
 	}
@@ -118,8 +118,8 @@ func TestPostgresStore_GetNotFound(t *testing.T) {
 	//проверить Get по несуществующему коду
 	store := newTestPostgres(t)
 	codeFalse := "nope"
-	gotUrl, err := store.Get(codeFalse)
-	if !errors.Is(err, domain.ErrNotFound) {
+	gotUrl, err := store.GetURL(codeFalse)
+	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound, получили: %v", err)
 	}
 	if gotUrl != "" {
@@ -150,12 +150,12 @@ func TestPostgresStore_GetAndGetStatExpired(t *testing.T) {
 		t.Fatalf("не удалось обновить last_seen: %v", err)
 	}
 
-	_, err = store.Get(code)
-	if !errors.Is(err, domain.ErrNotFound) {
+	_, err = store.GetURL(code)
+	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у Get, получили: %v", err)
 	}
-	_, err = store.GetStat(code)
-	if !errors.Is(err, domain.ErrNotFound) {
+	_, err = store.GetLink(code)
+	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у GetStat, получили: %v", err)
 	}
 
@@ -178,7 +178,7 @@ func TestPostgresStore_RecordVisit(t *testing.T) {
 		t.Fatalf("ошибка при записи визита: %v", err)
 	}
 
-	stat, err := store.GetStat(code)
+	stat, err := store.GetLink(code)
 	if err != nil {
 		t.Fatalf("ошибка при получении статистики: %v", err)
 	}
@@ -211,7 +211,7 @@ func TestPostgresStore_RecordVisitExpired(t *testing.T) {
 	}
 
 	err = store.RecordVisit(code)
-	if !errors.Is(err, domain.ErrNotFound) {
+	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("ожидали ошибку ErrNotFound у RecordVisit, получили: %v", err)
 	}
 }
