@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"shortener/internal/domain"
+	"shortener/internal/storage"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,7 +53,7 @@ func (p *PostgresStore) SaveNew(code, url string) (bool, error) {
 	return true, nil
 }
 
-func (p *PostgresStore) Get(code string) (string, error) {
+func (p *PostgresStore) GetURL(code string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	sqlCommand := `
@@ -65,14 +66,14 @@ func (p *PostgresStore) Get(code string) (string, error) {
 	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(&url)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return "", domain.ErrNotFound
+			return "", storage.ErrNotFound
 		}
 		return "", err
 	}
 	return url, nil
 }
 
-func (p *PostgresStore) GetStat(code string) (domain.Stats, error) {
+func (p *PostgresStore) GetLink(code string) (domain.Link, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	sqlCommand := `
@@ -80,18 +81,18 @@ func (p *PostgresStore) GetStat(code string) (domain.Stats, error) {
 		FROM link
 		WHERE code = $1 AND last_seen >= $2
 `
-	var stat domain.Stats
+	var stat domain.Link
 	err := p.pdb.QueryRow(ctx, sqlCommand, code, time.Now().Add(-p.ttl)).Scan(
 		&stat.URL,
 		&stat.Visits,
 		&stat.CreatedAt,
-		&stat.LastVisit,
+		&stat.LastSeen,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Stats{}, domain.ErrNotFound
+			return domain.Link{}, storage.ErrNotFound
 		}
-		return domain.Stats{}, err
+		return domain.Link{}, err
 	}
 	return stat, nil
 }
@@ -130,7 +131,7 @@ func (p *PostgresStore) RecordVisit(code string) error {
 		return err
 	}
 	if res.RowsAffected() == 0 {
-		return domain.ErrNotFound
+		return storage.ErrNotFound
 	}
 	return nil
 }
