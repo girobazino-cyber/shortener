@@ -7,19 +7,40 @@ import (
 	"testing"
 )
 
+var errDB = errors.New("база упала")
+
 type fakeStore struct {
 	data             map[string]string
+	links            map[string]domain.Link
 	saveCalled       bool
 	getCalls         int
 	recordVisitCalls int
+	getURLErr        error
+	saveErr          error
+	recordVisitErr   error
+	getLinkErr       error
 }
 
 type fakeCache struct {
 	cache map[string]string
 }
 
+type countLies struct {
+	data     map[string]string
+	lieTimes int
+	calls    int
+}
+
 func newFakeCache() *fakeCache {
 	return &fakeCache{cache: map[string]string{}}
+}
+
+func newCountLies(lieTimes int) *countLies {
+	return &countLies{data: map[string]string{}, lieTimes: lieTimes}
+}
+
+func newFakeStore() *fakeStore {
+	return &fakeStore{data: map[string]string{}}
 }
 
 func (f *fakeCache) Get(code string) (string, bool) {
@@ -97,20 +118,6 @@ type noCache struct{}
 func (noCache) Get(code string) (string, bool) { return "", false }
 func (noCache) Set(code, url string)           {}
 
-type countLies struct {
-	data     map[string]string
-	lieTimes int
-	calls    int
-}
-
-func newCountLies(lieTimes int) *countLies {
-	return &countLies{data: map[string]string{}, lieTimes: lieTimes}
-}
-
-func newFakeStore() *fakeStore {
-	return &fakeStore{data: map[string]string{}}
-}
-
 func (f *countLies) SaveNew(code, url string) (bool, error) {
 	if f.calls < f.lieTimes {
 		f.calls++
@@ -130,17 +137,30 @@ func (f *countLies) GetURL(code string) (string, error) {
 
 func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 	f.saveCalled = true
+	if f.saveErr != nil {
+		return false, f.saveErr
+	}
 	_, ok := f.data[code]
 	if ok {
 		return false, nil
 	}
 	f.data[code] = url
 	return true, nil
-
+}
+func TestShortenStorageError(t *testing.T) {
+	store := &fakeStore{saveErr: errDB}
+	svc := NewLinkService(store, noCache{})
+	_, err := svc.Shorten("https://go.dev")
+	if !errors.Is(err, errDB) {
+		t.Fatalf("ожидали ошибку %v, получили %v", errDB, err)
+	}
 }
 
 func (f *fakeStore) GetURL(code string) (string, error) {
 	f.getCalls++
+	if f.getURLErr != nil {
+		return "", f.getURLErr
+	}
 
 	url, ok := f.data[code]
 	if !ok {
@@ -148,22 +168,101 @@ func (f *fakeStore) GetURL(code string) (string, error) {
 	}
 	return url, nil
 }
+func TestResolveStorageError(t *testing.T) {
+	errDB := errors.New("база упала")
+	store := &fakeStore{getURLErr: errDB}
+	svc := NewLinkService(store, noCache{})
+	_, err := svc.Resolve("awd")
+	if !errors.Is(err, errDB) {
+		t.Fatalf("ожидали ошибку %v, получили %v", errDB, err)
+	}
+}
 
 func (f *fakeStore) RecordVisit(code string) error {
 	f.recordVisitCalls++
+	if f.recordVisitErr != nil {
+		return f.recordVisitErr
+	}
 	_, ok := f.data[code]
 	if !ok {
 		return storage.ErrNotFound
 	}
 	return nil
 }
+
+func TestResolveRecordVisitError(t *testing.T) {
+	store := newFakeStore()
+	store.recordVisitErr = errDB
+	cache := newFakeCache()
+	cache.Set("abc", "https://go.dev")
+
+	svc := NewLinkService(store, cache)
+	_, err := svc.Resolve("abc")
+	if !errors.Is(err, errDB) {
+		t.Fatalf("ожидали ошибку %v, получили %v", errDB, err)
+	}
+}
+
+func TestResolveCacheMissNotFound(t *testing.T) {
+	store := newFakeStore()
+	svc := NewLinkService(store, noCache{})
+
+	got, err := svc.Resolve("missing")
+	if !errors.Is(err, ErrLinkNotFound) {
+		t.Fatalf("ожидали ошибку %v, получили %v", ErrLinkNotFound, err)
+	}
+	if got != "" {
+		t.Errorf("ожидали пустой URL, получили %q", got)
+	}
+}
+
 func (f *countLies) RecordVisit(code string) error {
 	return nil
 }
 
 func (f *fakeStore) GetLink(code string) (domain.Link, error) {
-	return domain.Link{}, storage.ErrNotFound
+	if f.getLinkErr != nil {
+		return domain.Link{}, f.getLinkErr
+	}
+	url, ok := f.data[code]
+	if !ok {
+		return domain.Link{}, storage.ErrNotFound
+	}
+	return domain.Link{URL: url}, nil
+}
 
+func TestGetLinkSuccess(t *testing.T) {
+	store := newFakeStore()
+	store.data["abc"] = "https://go.dev"
+	svc := NewLinkService(store, noCache{})
+
+	got, err := svc.GetLink("abc")
+	if err != nil {
+		t.Fatalf("не ждали ошибку, получили: %v", err)
+	}
+	if got.URL != "https://go.dev" {
+		t.Errorf("получили %q, ожидали %q", got.URL, "https://go.dev")
+	}
+}
+
+func TestGetLinkNotFound(t *testing.T) {
+	store := newFakeStore()
+	svc := NewLinkService(store, noCache{})
+
+	_, err := svc.GetLink("missing")
+	if !errors.Is(err, ErrLinkNotFound) {
+		t.Fatalf("ожидали ошибку %v, получили %v", ErrLinkNotFound, err)
+	}
+}
+
+func TestGetLinkStorageError(t *testing.T) {
+	store := &fakeStore{getLinkErr: errDB}
+	svc := NewLinkService(store, noCache{})
+
+	_, err := svc.GetLink("abc")
+	if !errors.Is(err, errDB) {
+		t.Fatalf("ожидали ошибку %v, получили %v", errDB, err)
+	}
 }
 
 func (f *countLies) GetLink(code string) (domain.Link, error) {
