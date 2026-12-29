@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: Shortener API
+  description: Сервис коротких ссылок
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /shorten:
+    post:
+      summary: Сократить ссылку
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  example: https://go.dev
+      responses:
+        '200':
+          description: Короткая ссылка успешно создана
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [short]
+                properties:
+                  short:
+                    type: string
+                    example: http://localhost:8080/abc123
+        '400':
+          description: Кривой JSON или URL без http:///https://
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: это не ссылка
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: внутренняя ошибка
+
+  /stats/{code}:
+    get:
+      summary: Получить статистику по короткой ссылке
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: Короткий код ссылки
+          schema:
+            type: string
+            example: abc123
+      responses:
+        '200':
+          description: Статистика по ссылке
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ url, visits, createdAt, lastVisit ]
+                properties:
+                  url:
+                    type: string
+                    example: https://go.dev
+                  visits:
+                    type: integer
+                    example: 42
+                  createdAt:
+                    type: string
+                    format: date-time
+                    example: "2026-12-29T14:00:00Z"
+                  lastVisit:
+                    type: string
+                    format: date-time
+                    example: "2026-12-29T14:24:00Z"
+        '404':
+          description: Ссылка не найдена или протухла
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: такого нету
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: внутренняя ошибка
+  /{code}:
+    get:
+      summary: Перейти по короткой ссылке
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: Короткий код ссылки
+          schema:
+            type: string
+            example: abc123
+      responses:
+        '302':
+          description: Перенаправление на исходный URL
+          headers:
+            Location:
+              description: Исходный длинный URL
+              schema:
+                type: string
+                example: https://go.dev
+        '404':
+          description: Ссылка не найдена
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: такого нету
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: внутренняя ошибка
