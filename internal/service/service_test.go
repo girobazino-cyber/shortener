@@ -190,16 +190,19 @@ func (f *fakeStore) RecordVisit(code string) error {
 	return nil
 }
 
-func TestResolveRecordVisitError(t *testing.T) {
+func TestResolvePublishVisitErrorReturnsURL(t *testing.T) {
 	store := newFakeStore()
 	store.recordVisitErr = errDB
 	cache := newFakeCache()
 	cache.Set("abc", "https://go.dev")
 
 	svc := NewLinkService(store, cache, nil)
-	_, err := svc.Resolve("abc")
-	if !errors.Is(err, errDB) {
-		t.Fatalf("ожидали ошибку %v, получили %v", errDB, err)
+	got, err := svc.Resolve("abc")
+	if err != nil {
+		t.Fatalf("ожидали nil, получили ошибку: %v", err)
+	}
+	if got != "https://go.dev" {
+		t.Fatalf("ожидали URL https://go.dev, получили %q", got)
 	}
 }
 

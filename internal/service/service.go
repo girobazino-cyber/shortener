@@ -101,12 +101,12 @@ func (s *LinkService) Resolve(code string) (string, error) {
 	url, ok := s.cache.Get(code)
 	if ok {
 		slog.Debug("кэш: попадание", "code", code)
-		err := s.storage.RecordVisit(code)
+		err := s.publisher.PublishVisit(code)
 		if errors.Is(err, storage.ErrNotFound) {
 			return "", ErrLinkNotFound
 		}
 		if err != nil {
-			return "", fmt.Errorf("засчитать переход: %w", err)
+			slog.Warn("не удалось опубликовать событие перехода", "code", code, "err", err)
 		}
 		return url, nil
 	}
