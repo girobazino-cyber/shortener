@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"shortener/internal/domain"
@@ -222,5 +223,21 @@ func TestStats(t *testing.T) {
 
 		})
 
+	}
+}
+
+// go test ./internal/transport/http/ -run='^$' -bench=BenchmarkShorten -benchmem
+func BenchmarkShorten(b *testing.B) {
+	slog.SetDefault(slog.New(slog.DiscardHandler))
+	b.ReportAllocs()
+	svc := &fakeService{code: "test"}
+	h := NewHandler(svc, "http://localhost:8080/")
+	for b.Loop() {
+		req := httptest.NewRequest(http.MethodPost, "/shorten", strings.NewReader(`{"url":"https://go.dev"}`))
+		rec := httptest.NewRecorder()
+		h.shorten(rec, req)
+		if rec.Code != http.StatusOK {
+			b.Fatalf("статус %d, хотели %d", rec.Code, http.StatusOK)
+		}
 	}
 }

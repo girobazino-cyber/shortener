@@ -1,3 +1,6 @@
 .idea/
 shortener
 .env
+*.out
+*.test
+*.log
