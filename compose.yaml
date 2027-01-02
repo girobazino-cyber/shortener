@@ -30,6 +30,13 @@ services:     ##все части приложения которые будем
     image: redis:8 #готовый образ скачивает из Docker hub.
     ports:
       - "6380:6379"
+  nats: ##сервис nats
+    image: nats:2
+    ports:
+      - "4222:4222" ##основной порт для подключения клиентов
+    command: -js -sd /data #включает JetStream
+    volumes:
+      - nats_data:/data # сохраняет данные JetStream между перезапусками контейнера
   backend: ##сервис backend
     depends_on:
       postgres:
@@ -50,4 +57,5 @@ services:     ##все части приложения которые будем
 
 
 volumes:
+  nats_data:
   pgdata:
