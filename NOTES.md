@@ -83,3 +83,6 @@ visits++: в Redis, в Postgres или в обоих?
 - internal/storage/postgres/ - хранилище в PostgreSQL и тесты к нему.
 - internal/storage/memory/ - in-memory хранилище 
 
+
+//client := redis.NewClient(&redis.Options{Addr: addr}) переезжает в main.
+
