@@ -149,14 +149,27 @@ func main() {
 	var publisher service.VisitPublisher
 	brokerURL := os.Getenv("NATS_URL")
 	if brokerURL != "" {
-		np, err := natsbroker.NewPublisher(brokerURL)
+		pub, err := natsbroker.NewPublisher(brokerURL)
 		if err != nil {
-			slog.Error("не удалось подключиться к NATS", "url", brokerURL, "err", err)
+			slog.Error("не удалось подключиться к publisher NATS", "url", brokerURL, "err", err)
 			os.Exit(1)
 		}
-		defer np.Close() //сейчас этот defer почти никогда не сработает т.к. os.Exit(1)пропускает все defer
-		publisher = np
+		defer pub.Close()
+		publisher = pub
 		slog.Info("используется NATS publisher", "url", brokerURL)
+
+		cons, err := natsbroker.NewConsumer(brokerURL, storage)
+		if err != nil {
+			slog.Error("не удалось подключиться к consumer NATS", "url", brokerURL, "err", err)
+			os.Exit(1)
+		}
+		err = cons.Start()
+		if err != nil {
+			slog.Error("не удалось запустить consumer NATS", "url", brokerURL, "err", err)
+			os.Exit(1)
+		}
+		defer cons.Close()
+		slog.Info("используется NATS consumer", "url", brokerURL)
 	} else {
 		slog.Info("NATS_URL не задан, переходы записываются напрямую в хранилище")
 	}
