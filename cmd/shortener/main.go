@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"shortener/internal/broker/natsbroker"
 	"shortener/internal/cache/lru"
 	"shortener/internal/cache/rediscache"
 	"shortener/internal/service"
@@ -145,8 +146,22 @@ func main() {
 		os.Exit(1)
 	}
 
+	var publisher service.VisitPublisher
+	brokerURL := os.Getenv("NATS_URL")
+	if brokerURL != "" {
+		np, err := natsbroker.NewPublisher(brokerURL)
+		if err != nil {
+			slog.Error("не удалось подключиться к NATS", "url", brokerURL, "err", err)
+			os.Exit(1)
+		}
+		defer np.Close() //сейчас этот defer почти никогда не сработает т.к. os.Exit(1)пропускает все defer
+		publisher = np
+		slog.Info("используется NATS publisher", "url", brokerURL)
+	} else {
+		slog.Info("NATS_URL не задан, переходы записываются напрямую в хранилище")
+	}
 	mux := http.NewServeMux()
-	svc := service.NewLinkService(storage, cache, nil)
+	svc := service.NewLinkService(storage, cache, publisher)
 	h := httptransport.NewHandler(svc, baseUrl)
 	h.Register(mux)
 

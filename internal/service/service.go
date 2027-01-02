@@ -46,7 +46,19 @@ type LinkService struct {
 	publisher VisitPublisher
 }
 
+// syncVisits засчитывает переход сразу в хранилище, без брокера.
+type syncVisits struct {
+	storage LinkRepository
+}
+
+func (v syncVisits) PublishVisit(code string) error {
+	return v.storage.RecordVisit(code)
+}
+
 func NewLinkService(store LinkRepository, cache LinkCache, publisher VisitPublisher) *LinkService {
+	if publisher == nil {
+		publisher = syncVisits{storage: store}
+	}
 	return &LinkService{storage: store, cache: cache, publisher: publisher}
 }
 
