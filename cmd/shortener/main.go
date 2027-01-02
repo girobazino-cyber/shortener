@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"shortener/internal/cache/lru"
 	"shortener/internal/service"
 	"shortener/internal/storage/memory"
 	"shortener/internal/storage/postgres"
@@ -84,7 +85,10 @@ func main() {
 	}
 	mux := http.NewServeMux()
 
-	svc := service.NewLinkService(storage)
+
+	cache := lru.New(1000)
+
+	svc := service.NewLinkService(storage,cache)
 	h := httptransport.NewHandler(svc, baseUrl)
 	h.Register(mux)
 

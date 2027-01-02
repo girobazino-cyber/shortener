@@ -8,9 +8,94 @@ import (
 )
 
 type fakeStore struct {
-	data       map[string]string
-	saveCalled bool
+	data             map[string]string
+	saveCalled       bool
+	getCalls         int
+	recordVisitCalls int
 }
+
+type fakeCache struct {
+	cache map[string]string
+}
+
+func newFakeCache() *fakeCache {
+	return &fakeCache{cache: map[string]string{}}
+}
+
+func (f *fakeCache) Get(code string) (string, bool) {
+	url, ok := f.cache[code]
+	return url, ok
+}
+
+func (f *fakeCache) Set(code, url string) {
+	f.cache[code] = url
+}
+
+func TestResolveCacheMiss(t *testing.T) {
+	store := newFakeStore()
+	store.data["abc"] = "https://go.dev"
+	cache := newFakeCache()
+	svc := NewLinkService(store, cache)
+
+	got, err := svc.Resolve("abc")
+	if err != nil {
+		t.Fatalf("не ждали ошибку, получили: %v", err)
+	}
+	if got != "https://go.dev" {
+		t.Errorf("got %s, want https://go.dev", got)
+	}
+	if store.getCalls != 1 {
+		t.Errorf("GetURL хранилища вызван %d раз, ждали 1", store.getCalls)
+	}
+	if store.recordVisitCalls != 0 {
+		t.Errorf("RecordVisit вызван %d раз, ждали 0 ", store.recordVisitCalls)
+	}
+	if cache.cache["abc"] != "https://go.dev" {
+		t.Errorf("url должен лежать в кэше, got %s", cache.cache["abc"])
+	}
+}
+
+func TestResolveCacheHit(t *testing.T) {
+	store := newFakeStore()
+	store.data["abc"] = "https://go.dev"
+	cache := newFakeCache()
+	cache.Set("abc", "https://go.dev")
+	svc := NewLinkService(store, cache)
+
+	got, err := svc.Resolve("abc")
+	if err != nil {
+		t.Fatalf("не ждали ошибку, получили: %v", err)
+	}
+	if got != "https://go.dev" {
+		t.Errorf("got %s, want https://go.dev", got)
+	}
+	if store.getCalls != 0 {
+		t.Errorf("GetURL хранилища вызван %d раз, ждали 0", store.getCalls)
+	}
+	if store.recordVisitCalls != 1 {
+		t.Errorf("RecordVisit вызван %d раз, ждали 1", store.recordVisitCalls)
+	}
+}
+
+func TestResolveCacheHitExpiredLink(t *testing.T) {
+	store := newFakeStore() // В базе пусто (уже удалена/истекла)
+	cache := newFakeCache()
+	cache.Set("abc", "https://go.dev") // А в кэше ещё осталась
+	svc := NewLinkService(store, cache)
+
+	got, err := svc.Resolve("abc")
+	if !errors.Is(err, ErrLinkNotFound) {
+		t.Errorf("want %v, got %v", ErrLinkNotFound, err)
+	}
+	if got != "" {
+		t.Errorf("want empty url, got %s", got)
+	}
+}
+
+type noCache struct{}
+
+func (noCache) Get(code string) (string, bool) { return "", false }
+func (noCache) Set(code, url string)           {}
 
 type countLies struct {
 	data     map[string]string
@@ -55,6 +140,8 @@ func (f *fakeStore) SaveNew(code, url string) (bool, error) {
 }
 
 func (f *fakeStore) GetURL(code string) (string, error) {
+	f.getCalls++
+
 	url, ok := f.data[code]
 	if !ok {
 		return "", storage.ErrNotFound
@@ -62,8 +149,21 @@ func (f *fakeStore) GetURL(code string) (string, error) {
 	return url, nil
 }
 
+func (f *fakeStore) RecordVisit(code string) error {
+	f.recordVisitCalls++
+	_, ok := f.data[code]
+	if !ok {
+		return storage.ErrNotFound
+	}
+	return nil
+}
+func (f *countLies) RecordVisit(code string) error {
+	return nil
+}
+
 func (f *fakeStore) GetLink(code string) (domain.Link, error) {
 	return domain.Link{}, storage.ErrNotFound
+
 }
 
 func (f *countLies) GetLink(code string) (domain.Link, error) {
@@ -73,7 +173,7 @@ func (f *countLies) GetLink(code string) (domain.Link, error) {
 func TestShortenRetriesWhenBusy(t *testing.T) {
 	busy := newCountLies(2)
 	url := "https://go.dev"
-	svc := NewLinkService(busy)
+	svc := NewLinkService(busy, noCache{})
 
 	code, err := svc.Shorten(url)
 	if err != nil {
@@ -96,8 +196,8 @@ func TestShortenRetriesWhenBusy(t *testing.T) {
 func TestShortenGivesUpWhenAlwaysBusy(t *testing.T) {
 	busy := newCountLies(1000)
 	url := "https://go.dev"
-	svc := NewLinkService(busy)
 
+	svc := NewLinkService(busy, noCache{})
 	code, err := svc.Shorten(url)
 	if !errors.Is(err, ErrNoFreeCode) {
 		t.Errorf("want %v, got %v", ErrNoFreeCode, err)
@@ -115,8 +215,9 @@ func TestShortenValidURL(t *testing.T) {
 	fake := newFakeStore()
 	url := "https://go.dev"
 
-	svc := NewLinkService(fake)
+	svc := NewLinkService(fake, noCache{})
 	code, err := svc.Shorten(url)
+
 	if err != nil {
 		t.Fatalf("для нормальной ссылки ошибки быть не должно,получили. %v ", err)
 	}
@@ -130,8 +231,10 @@ func TestShortenValidURL(t *testing.T) {
 
 func TestShortenInvalidUrl(t *testing.T) {
 	fake := newFakeStore()
-	svc := NewLinkService(fake)
+
+	svc := NewLinkService(fake, noCache{})
 	code, err := svc.Shorten("кот")
+
 	if !errors.Is(err, ErrInvalidURL) {
 		t.Errorf("want %v, got %v", ErrInvalidURL, err)
 	}
@@ -141,5 +244,4 @@ func TestShortenInvalidUrl(t *testing.T) {
 	if fake.saveCalled {
 		t.Errorf("надеялись что SaveNew не будет вызван для неправильного URL")
 	}
-
 }
