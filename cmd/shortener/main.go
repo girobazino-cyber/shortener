@@ -146,7 +146,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	svc := service.NewLinkService(storage, cache)
+	svc := service.NewLinkService(storage, cache, nil)
 	h := httptransport.NewHandler(svc, baseUrl)
 	h.Register(mux)
 

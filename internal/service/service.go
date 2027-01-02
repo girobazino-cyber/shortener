@@ -33,13 +33,21 @@ type LinkCache interface {
 	Set(code, url string)
 }
 
-type LinkService struct {
-	cache   LinkCache
-	storage LinkRepository
+// VisitPublisher отправляет события о переходах в брокер, чтобы засчитывать их асинхронно.
+type VisitPublisher interface {
+	// PublishVisit отправляет событие о переходе по ссылке.
+	// nil - событие успешно отправлено; err - брокер недоступен или произошла ошибка при публикации.
+	PublishVisit(code string) error
 }
 
-func NewLinkService(store LinkRepository, cache LinkCache) *LinkService {
-	return &LinkService{storage: store, cache: cache}
+type LinkService struct {
+	cache     LinkCache
+	storage   LinkRepository
+	publisher VisitPublisher
+}
+
+func NewLinkService(store LinkRepository, cache LinkCache, publisher VisitPublisher) *LinkService {
+	return &LinkService{storage: store, cache: cache, publisher: publisher}
 }
 
 const maxAttempts = 10
